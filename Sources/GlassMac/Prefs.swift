@@ -1,0 +1,118 @@
+import SwiftUI
+import Combine
+
+/// Colour themes for the glass.
+enum GlassTint: String, CaseIterable, Identifiable {
+    case clear, ocean, lavender, rose, mint, sunset, graphite
+
+    var id: String { rawValue }
+    var name: String { rawValue.capitalized }
+
+    var colors: [Color] {
+        switch self {
+        case .clear:    return [Color.white.opacity(0.15), Color.white.opacity(0.05)]
+        case .ocean:    return [Color(red: 0.20, green: 0.55, blue: 1.00), Color(red: 0.25, green: 0.88, blue: 0.95)]
+        case .lavender: return [Color(red: 0.55, green: 0.40, blue: 1.00), Color(red: 0.90, green: 0.55, blue: 1.00)]
+        case .rose:     return [Color(red: 1.00, green: 0.40, blue: 0.60), Color(red: 1.00, green: 0.70, blue: 0.55)]
+        case .mint:     return [Color(red: 0.20, green: 0.85, blue: 0.65), Color(red: 0.55, green: 0.95, blue: 0.80)]
+        case .sunset:   return [Color(red: 1.00, green: 0.50, blue: 0.20), Color(red: 0.95, green: 0.30, blue: 0.55)]
+        case .graphite: return [Color(red: 0.25, green: 0.27, blue: 0.30), Color(red: 0.50, green: 0.52, blue: 0.56)]
+        }
+    }
+
+    var accent: Color { colors[0] }
+}
+
+/// All user settings. Saved automatically to UserDefaults.
+final class Prefs: ObservableObject {
+    static let shared = Prefs()
+    private let d = UserDefaults.standard
+
+    // Look
+    @Published var tint: String { didSet { d.set(tint, forKey: "tint") } }
+    @Published var glassStrength: Double { didSet { d.set(glassStrength, forKey: "glassStrength") } }
+    @Published var cornerRadius: Double { didSet { d.set(cornerRadius, forKey: "cornerRadius") } }
+    @Published var appearanceMode: String { didSet { d.set(appearanceMode, forKey: "appearanceMode") } } // auto, light, dark
+
+    // Top bar
+    @Published var showTopBar: Bool { didSet { d.set(showTopBar, forKey: "showTopBar") } }
+    @Published var topBarStyle: String { didSet { d.set(topBarStyle, forKey: "topBarStyle") } } // island, full
+    @Published var use24Hour: Bool { didSet { d.set(use24Hour, forKey: "use24Hour") } }
+    @Published var showDate: Bool { didSet { d.set(showDate, forKey: "showDate") } }
+    @Published var showCPU: Bool { didSet { d.set(showCPU, forKey: "showCPU") } }
+    @Published var showBattery: Bool { didSet { d.set(showBattery, forKey: "showBattery") } }
+
+    // Dock
+    @Published var showDock: Bool { didSet { d.set(showDock, forKey: "showDock") } }
+    @Published var dockIconSize: Double { didSet { d.set(dockIconSize, forKey: "dockIconSize") } }
+    @Published var dockMagnify: Bool { didSet { d.set(dockMagnify, forKey: "dockMagnify") } }
+    @Published var showRunningApps: Bool { didSet { d.set(showRunningApps, forKey: "showRunningApps") } }
+    @Published var pinnedApps: [String] { didSet { d.set(pinnedApps, forKey: "pinnedApps") } }
+
+    // Widgets
+    @Published var enabledWidgets: [String] { didSet { d.set(enabledWidgets, forKey: "enabledWidgets") } }
+    @Published var noteText: String { didSet { d.set(noteText, forKey: "noteText") } }
+
+    var hasLaunchedBefore: Bool {
+        get { d.bool(forKey: "hasLaunchedBefore") }
+        set { d.set(newValue, forKey: "hasLaunchedBefore") }
+    }
+
+    var glassTint: GlassTint { GlassTint(rawValue: tint) ?? .ocean }
+
+    static let defaultPinned = [
+        "com.apple.finder", "com.apple.Safari", "com.apple.mail", "com.apple.Music",
+        "com.apple.Photos", "com.apple.Notes", "com.apple.AppStore", "com.apple.systempreferences"
+    ]
+
+    init() {
+        // Local copy: stored properties can't be read before they are all set.
+        let d = UserDefaults.standard
+        d.register(defaults: [
+            "tint": "ocean",
+            "glassStrength": 0.6,
+            "cornerRadius": 22.0,
+            "appearanceMode": "auto",
+            "showTopBar": true,
+            "topBarStyle": "island",
+            "use24Hour": false,
+            "showDate": true,
+            "showCPU": true,
+            "showBattery": true,
+            "showDock": true,
+            "dockIconSize": 48.0,
+            "dockMagnify": true,
+            "showRunningApps": true,
+            "pinnedApps": Prefs.defaultPinned,
+            "enabledWidgets": ["clock", "calendar", "battery"],
+            "noteText": "Click here to type a note ✏️"
+        ])
+        tint = d.string(forKey: "tint") ?? "ocean"
+        glassStrength = d.double(forKey: "glassStrength")
+        cornerRadius = d.double(forKey: "cornerRadius")
+        appearanceMode = d.string(forKey: "appearanceMode") ?? "auto"
+        showTopBar = d.bool(forKey: "showTopBar")
+        topBarStyle = d.string(forKey: "topBarStyle") ?? "island"
+        use24Hour = d.bool(forKey: "use24Hour")
+        showDate = d.bool(forKey: "showDate")
+        showCPU = d.bool(forKey: "showCPU")
+        showBattery = d.bool(forKey: "showBattery")
+        showDock = d.bool(forKey: "showDock")
+        dockIconSize = d.double(forKey: "dockIconSize")
+        dockMagnify = d.bool(forKey: "dockMagnify")
+        showRunningApps = d.bool(forKey: "showRunningApps")
+        pinnedApps = d.stringArray(forKey: "pinnedApps") ?? Prefs.defaultPinned
+        enabledWidgets = d.stringArray(forKey: "enabledWidgets") ?? []
+        noteText = d.string(forKey: "noteText") ?? ""
+    }
+
+    func isWidgetOn(_ kind: WidgetKind) -> Bool { enabledWidgets.contains(kind.rawValue) }
+
+    func setWidget(_ kind: WidgetKind, on: Bool) {
+        if on {
+            if !enabledWidgets.contains(kind.rawValue) { enabledWidgets.append(kind.rawValue) }
+        } else {
+            enabledWidgets.removeAll { $0 == kind.rawValue }
+        }
+    }
+}

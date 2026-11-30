@@ -1,0 +1,321 @@
+import SwiftUI
+import AppKit
+
+enum WidgetKind: String, CaseIterable, Identifiable {
+    case clock, calendar, battery, system, note
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .clock: return "Clock"
+        case .calendar: return "Calendar"
+        case .battery: return "Battery"
+        case .system: return "System"
+        case .note: return "Sticky Note"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .clock: return "clock"
+        case .calendar: return "calendar"
+        case .battery: return "battery.100"
+        case .system: return "cpu"
+        case .note: return "note.text"
+        }
+    }
+
+    /// Size of the glass card itself.
+    var size: CGSize {
+        switch self {
+        case .clock: return CGSize(width: 230, height: 120)
+        case .calendar: return CGSize(width: 230, height: 215)
+        case .battery: return CGSize(width: 230, height: 110)
+        case .system: return CGSize(width: 230, height: 120)
+        case .note: return CGSize(width: 230, height: 180)
+        }
+    }
+
+    static let margin: CGFloat = 22   // room for the shadow around the card
+
+    var windowSize: CGSize {
+        CGSize(width: size.width + WidgetKind.margin * 2, height: size.height + WidgetKind.margin * 2)
+    }
+}
+
+/// Glass card wrapper shared by every widget. Drag anywhere on the glass to move it.
+struct WidgetCard<Content: View>: View {
+    @ObservedObject var prefs = Prefs.shared
+    let kind: WidgetKind
+    let content: Content
+
+    init(kind: WidgetKind, @ViewBuilder content: () -> Content) {
+        self.kind = kind
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .padding(16)
+            .frame(width: kind.size.width, height: kind.size.height, alignment: .topLeading)
+            .foregroundColor(.primary)
+            .liquidGlass(radius: CGFloat(prefs.cornerRadius), draggable: true, shadow: 12)
+            .padding(WidgetKind.margin)
+    }
+}
+
+struct WidgetView: View {
+    let kind: WidgetKind
+
+    var body: some View {
+        WidgetCard(kind: kind) {
+            switch kind {
+            case .clock: ClockWidget()
+            case .calendar: CalendarWidget()
+            case .battery: BatteryWidget()
+            case .system: SystemWidget()
+            case .note: NoteWidget()
+            }
+        }
+    }
+}
+
+// MARK: - Clock
+
+struct ClockWidget: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var stats = SystemStats.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(timeText)
+                .font(.system(size: 46, weight: .light, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(dateText)
+                .font(.system(size: 14, weight: .semibold))
+                .opacity(0.75)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var timeText: String {
+        let f = DateFormatter()
+        f.dateFormat = prefs.use24Hour ? "HH:mm" : "h:mm"
+        return f.string(from: stats.now)
+    }
+
+    private var dateText: String {
+        let f = DateFormatter()
+        f.dateFormat = "EEEE, d MMMM"
+        return f.string(from: stats.now)
+    }
+}
+
+// MARK: - Calendar
+
+struct CalendarWidget: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var stats = SystemStats.shared
+
+    var body: some View {
+        let cal = Calendar.current
+        let now = stats.now
+        let first = cal.date(from: cal.dateComponents([.year, .month], from: now)) ?? now
+        let offset = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
+        let days = cal.range(of: .day, in: .month, for: first)?.count ?? 30
+        let today = cal.component(.day, from: now)
+        let cells: [Int] = Array(repeating: 0, count: offset) + Array(1...days)
+        let symbols = rotatedWeekdaySymbols(cal)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(monthTitle(now))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(prefs.glassTint == .clear ? .primary : prefs.glassTint.accent)
+            LazyVGrid(columns: columns, spacing: 3) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(symbols[i])
+                        .font(.system(size: 10, weight: .semibold))
+                        .opacity(0.6)
+                }
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
+                    ZStack {
+                        if day == today {
+                            Circle().fill(prefs.glassTint == .clear ? Color.red : prefs.glassTint.accent)
+                        }
+                        Text(day == 0 ? "" : "\(day)")
+                            .font(.system(size: 11, weight: day == today ? .bold : .regular))
+                            .foregroundColor(day == today ? .white : .primary)
+                    }
+                    .frame(width: 22, height: 20)
+                }
+            }
+        }
+    }
+
+    private func monthTitle(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "MMMM yyyy"
+        return f.string(from: date).uppercased()
+    }
+
+    private func rotatedWeekdaySymbols(_ cal: Calendar) -> [String] {
+        let s = cal.veryShortWeekdaySymbols
+        let start = cal.firstWeekday - 1
+        return Array(s[start...] + s[..<start])
+    }
+}
+
+// MARK: - Battery
+
+struct BatteryWidget: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var stats = SystemStats.shared
+
+    var body: some View {
+        let pct = stats.batteryPercent ?? 100
+        return HStack(spacing: 16) {
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.15), lineWidth: 8)
+                Circle()
+                    .trim(from: 0, to: CGFloat(pct) / 100)
+                    .stroke(
+                        LinearGradient(gradient: Gradient(colors: ringColors(pct)), startPoint: .top, endPoint: .bottom),
+                        style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: stats.charging ? "bolt.fill" : "laptopcomputer")
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            .frame(width: 66, height: 66)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stats.batteryPercent == nil ? "—" : "\(pct)%")
+                    .font(.system(size: 30, weight: .semibold, design: .rounded))
+                Text(stats.batteryPercent == nil ? "No battery" : (stats.charging ? "Charging" : "On battery"))
+                    .font(.system(size: 12, weight: .medium))
+                    .opacity(0.7)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func ringColors(_ pct: Int) -> [Color] {
+        if pct <= 15 { return [Color.red, Color.orange] }
+        if prefs.glassTint == .clear { return [Color.green, Color.mint2] }
+        return prefs.glassTint.colors
+    }
+}
+
+private extension Color {
+    static let mint2 = Color(red: 0.55, green: 0.95, blue: 0.80)
+}
+
+// MARK: - System
+
+struct SystemWidget: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var stats = SystemStats.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "cpu")
+                Text("CPU").fontWeight(.bold)
+                Spacer()
+                Text("\(Int(stats.cpu * 100))%").font(.system(size: 13, weight: .semibold, design: .rounded))
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.15))
+                    Capsule()
+                        .fill(LinearGradient(gradient: Gradient(colors: prefs.glassTint == .clear ? [Color.blue, Color.purple] : prefs.glassTint.colors),
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(8, geo.size.width * CGFloat(stats.cpu)))
+                        .animation(.easeInOut(duration: 0.6), value: stats.cpu)
+                }
+            }
+            .frame(height: 8)
+            Text("Up \(uptime) · \(memory) RAM")
+                .font(.system(size: 12))
+                .opacity(0.75)
+            Text(osVersion)
+                .font(.system(size: 11))
+                .opacity(0.6)
+                .lineLimit(1)
+        }
+    }
+
+    private var uptime: String {
+        let s = Int(ProcessInfo.processInfo.systemUptime)
+        let d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60
+        if d > 0 { return "\(d)d \(h)h" }
+        return "\(h)h \(m)m"
+    }
+
+    private var memory: String {
+        let gb = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
+        return "\(Int(gb.rounded())) GB"
+    }
+
+    private var osVersion: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+    }
+}
+
+// MARK: - Sticky note
+
+struct NoteWidget: View {
+    @ObservedObject var prefs = Prefs.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "note.text")
+                Text("Note").fontWeight(.bold)
+            }
+            ClearTextEditor(text: $prefs.noteText)
+        }
+    }
+}
+
+/// A text box with a see-through background so the glass shows behind it.
+struct ClearTextEditor: NSViewRepresentable {
+    @Binding var text: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSTextView.scrollableTextView()
+        scroll.drawsBackground = false
+        scroll.autohidesScrollers = true
+        if let tv = scroll.documentView as? NSTextView {
+            tv.drawsBackground = false
+            tv.isRichText = false
+            tv.font = NSFont.systemFont(ofSize: 14)
+            tv.textColor = NSColor.labelColor
+            tv.delegate = context.coordinator
+            tv.string = text
+        }
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.parent = self
+        if let tv = scroll.documentView as? NSTextView, tv.string != text {
+            tv.string = text
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: ClearTextEditor
+        init(_ parent: ClearTextEditor) { self.parent = parent }
+
+        func textDidChange(_ notification: Notification) {
+            guard let tv = notification.object as? NSTextView else { return }
+            parent.text = tv.string
+        }
+    }
+}
