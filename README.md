@@ -27,6 +27,10 @@ It never touches system files and does **not** need SIP turned off. Everything i
 
 To start GlassMac automatically: System Settings → General → Login Items → **+** → choose GlassMac.
 
+## Hiding the bars
+
+The glass top bar and dock **auto-hide** by default: they tuck away off the screen and slide back when you push the mouse to the top or bottom edge. You can switch this off, or hide either bar completely, from the ✨ menu (**Show Top Bar**, **Auto-hide Top Bar**, **Show Dock**, **Auto-hide Dock**) or in Settings.
+
 ## Undo everything
 
 Menu bar ✨ → **Quit and restore Mac's Dock & menu bar**.

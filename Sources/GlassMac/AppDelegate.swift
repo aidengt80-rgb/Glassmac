@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 import Combine
+import QuartzCore
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let prefs = Prefs.shared
     private let dockModel = DockModel()
 
@@ -12,6 +13,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var widgets: [WidgetKind: GlassPanel] = [:]
     private var settingsWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
+
+    // Auto-hide state
+    private var topBarShownFrame: NSRect = .zero
+    private var dockShownFrame: NSRect = .zero
+    private var topBarRevealed = false
+    private var dockRevealed = false
+    private var topBarLeftAt: Date?
+    private var dockLeftAt: Date?
+    private var mouseTimer: Timer?
+
+    // Menu items whose tick marks we update
+    private var showTopBarItem: NSMenuItem!
+    private var autoHideTopBarItem: NSMenuItem!
+    private var showDockItem: NSMenuItem!
+    private var autoHideDockItem: NSMenuItem!
 
     // MARK: Launch
 
@@ -45,6 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(resetWidgets),
                                                name: .glassMacResetWidgets, object: nil)
 
+        // Watch the mouse so auto-hidden bars slide in at the screen edges.
+        mouseTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+            self?.checkMouseForAutoHide()
+        }
+
         if !prefs.hasLaunchedBefore {
             prefs.hasLaunchedBefore = true
             openSettings()
@@ -60,10 +81,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "GlassMac Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
+        showTopBarItem = menu.addItem(withTitle: "Show Top Bar", action: #selector(toggleShowTopBar), keyEquivalent: "")
+        autoHideTopBarItem = menu.addItem(withTitle: "Auto-hide Top Bar", action: #selector(toggleAutoHideTopBar), keyEquivalent: "")
+        showDockItem = menu.addItem(withTitle: "Show Dock", action: #selector(toggleShowDock), keyEquivalent: "")
+        autoHideDockItem = menu.addItem(withTitle: "Auto-hide Dock", action: #selector(toggleAutoHideDock), keyEquivalent: "")
+        for item in [showTopBarItem, autoHideTopBarItem, showDockItem, autoHideDockItem] { item?.target = self }
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quit GlassMac", action: #selector(quit), keyEquivalent: "q").target = self
         menu.addItem(withTitle: "Quit and restore Mac's Dock & menu bar", action: #selector(quitAndRestore), keyEquivalent: "").target = self
+        menu.delegate = self
         statusItem.menu = menu
     }
+
+    // Refresh the tick marks every time the menu opens.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        showTopBarItem.state = prefs.showTopBar ? .on : .off
+        autoHideTopBarItem.state = prefs.autoHideTopBar ? .on : .off
+        showDockItem.state = prefs.showDock ? .on : .off
+        autoHideDockItem.state = prefs.autoHideDock ? .on : .off
+    }
+
+    @objc private func toggleShowTopBar() { prefs.showTopBar.toggle() }
+    @objc private func toggleAutoHideTopBar() { prefs.autoHideTopBar.toggle() }
+    @objc private func toggleShowDock() { prefs.showDock.toggle() }
+    @objc private func toggleAutoHideDock() { prefs.autoHideDock.toggle() }
 
     @objc func openSettings() {
         if settingsWindow == nil {
@@ -132,8 +173,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                            y: screen.visibleFrame.maxY - h + 4,
                            width: w, height: h)
         }
-        topBar?.setFrame(frame, display: true)
-        topBar?.orderFrontRegardless()
+        topBarShownFrame = frame
+        if let panel = topBar { place(panel, shown: frame, hidden: topBarHiddenFrame(frame, screen),
+                                      visible: !prefs.autoHideTopBar || topBarRevealed, animated: false) }
     }
 
     private func layoutDock() {
@@ -151,8 +193,89 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                        hasDivider: !dockModel.others.isEmpty)
         let w = min(size.width, screen.frame.width)
         let frame = NSRect(x: screen.frame.midX - w / 2, y: screen.frame.minY, width: w, height: size.height)
-        dock?.setFrame(frame, display: true)
-        dock?.orderFrontRegardless()
+        dockShownFrame = frame
+        if let panel = dock { place(panel, shown: frame, hidden: dockHiddenFrame(frame, screen),
+                                    visible: !prefs.autoHideDock || dockRevealed, animated: false) }
+    }
+
+    // MARK: Auto-hide
+
+    private func topBarHiddenFrame(_ f: NSRect, _ screen: NSScreen) -> NSRect {
+        NSRect(x: f.minX, y: screen.frame.maxY + 2, width: f.width, height: f.height)   // just above the screen
+    }
+
+    private func dockHiddenFrame(_ f: NSRect, _ screen: NSScreen) -> NSRect {
+        NSRect(x: f.minX, y: screen.frame.minY - f.height - 2, width: f.width, height: f.height)   // just below the screen
+    }
+
+    /// Moves a bar to its on-screen or tucked-away spot, sliding and fading if animated.
+    private func place(_ panel: GlassPanel, shown: NSRect, hidden: NSRect, visible: Bool, animated: Bool) {
+        let target = visible ? shown : hidden
+        let alpha: CGFloat = visible ? 1 : 0
+        panel.orderFrontRegardless()
+        if animated {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.22
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(target, display: true)
+                panel.animator().alphaValue = alpha
+            }
+        } else {
+            panel.setFrame(target, display: true)
+            panel.alphaValue = alpha
+        }
+    }
+
+    private func checkMouseForAutoHide() {
+        guard let screen = mainScreen else { return }
+        let mouse = NSEvent.mouseLocation
+        let edge: CGFloat = 3
+        let hideDelay: TimeInterval = 0.5
+
+        // Dock: appears when the mouse touches the bottom edge under it, stays while the mouse is over it.
+        if let panel = dock, prefs.autoHideDock {
+            let atEdge = mouse.y <= screen.frame.minY + edge
+                && mouse.x >= dockShownFrame.minX && mouse.x <= dockShownFrame.maxX
+            let over = dockShownFrame.insetBy(dx: 0, dy: -4).contains(mouse)
+            if atEdge || (dockRevealed && over) {
+                dockLeftAt = nil
+                if !dockRevealed {
+                    dockRevealed = true
+                    place(panel, shown: dockShownFrame, hidden: dockHiddenFrame(dockShownFrame, screen), visible: true, animated: true)
+                }
+            } else if dockRevealed {
+                if dockLeftAt == nil { dockLeftAt = Date() }
+                if let left = dockLeftAt, Date().timeIntervalSince(left) > hideDelay {
+                    dockRevealed = false
+                    dockLeftAt = nil
+                    place(panel, shown: dockShownFrame, hidden: dockHiddenFrame(dockShownFrame, screen), visible: false, animated: true)
+                }
+            }
+        }
+
+        // Top bar: appears when the mouse touches the top edge above it, stays while the mouse is over it.
+        if let panel = topBar, prefs.autoHideTopBar {
+            let atEdge = mouse.y >= screen.frame.maxY - edge
+                && mouse.x >= topBarShownFrame.minX && mouse.x <= topBarShownFrame.maxX
+            // Include the gap between the screen top and an island, so moving down to it doesn't hide it.
+            let zone = NSRect(x: topBarShownFrame.minX, y: topBarShownFrame.minY - 4,
+                              width: topBarShownFrame.width, height: screen.frame.maxY - topBarShownFrame.minY + 4)
+            let over = zone.contains(mouse)
+            if atEdge || (topBarRevealed && over) {
+                topBarLeftAt = nil
+                if !topBarRevealed {
+                    topBarRevealed = true
+                    place(panel, shown: topBarShownFrame, hidden: topBarHiddenFrame(topBarShownFrame, screen), visible: true, animated: true)
+                }
+            } else if topBarRevealed {
+                if topBarLeftAt == nil { topBarLeftAt = Date() }
+                if let left = topBarLeftAt, Date().timeIntervalSince(left) > hideDelay {
+                    topBarRevealed = false
+                    topBarLeftAt = nil
+                    place(panel, shown: topBarShownFrame, hidden: topBarHiddenFrame(topBarShownFrame, screen), visible: false, animated: true)
+                }
+            }
+        }
     }
 
     private func layoutWidgets() {

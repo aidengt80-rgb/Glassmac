@@ -74,6 +74,7 @@ struct TopBarTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle("Show the glass top bar", isOn: $prefs.showTopBar)
+            Toggle("Auto-hide: tuck it away until the mouse touches the top of the screen", isOn: $prefs.autoHideTopBar)
 
             SectionTitle(text: "Style")
             Picker("", selection: $prefs.topBarStyle) {
@@ -111,6 +112,7 @@ struct DockTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle("Show the glass dock", isOn: $prefs.showDock)
+            Toggle("Auto-hide: tuck it away until the mouse touches the bottom of the screen", isOn: $prefs.autoHideDock)
             HStack {
                 Button("Hide Mac's own Dock") { MacTweaks.hideRealDock() }
                 Button("Bring Mac's Dock back") { MacTweaks.restoreRealDock() }
@@ -212,6 +214,9 @@ struct HelpTab: View {
                 .fixedSize(horizontal: false, vertical: true)
             SectionTitle(text: "Find these settings again")
             Text("Click the ✨ sparkles icon in your menu bar, or the sparkles at the left of the glass top bar.")
+                .fixedSize(horizontal: false, vertical: true)
+            SectionTitle(text: "Bars in the way?")
+            Text("The top bar and dock auto-hide: push the mouse to the top or bottom edge to bring them back. Turn this on or off, or hide a bar completely, from the ✨ menu.")
                 .fixedSize(horizontal: false, vertical: true)
             SectionTitle(text: "Undo everything")
             Text("Menu bar ✨ → “Quit and restore Mac's Dock & menu bar”.")

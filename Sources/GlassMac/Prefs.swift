@@ -36,6 +36,7 @@ final class Prefs: ObservableObject {
 
     // Top bar
     @Published var showTopBar: Bool { didSet { d.set(showTopBar, forKey: "showTopBar") } }
+    @Published var autoHideTopBar: Bool { didSet { d.set(autoHideTopBar, forKey: "autoHideTopBar") } }
     @Published var topBarStyle: String { didSet { d.set(topBarStyle, forKey: "topBarStyle") } } // island, full
     @Published var use24Hour: Bool { didSet { d.set(use24Hour, forKey: "use24Hour") } }
     @Published var showDate: Bool { didSet { d.set(showDate, forKey: "showDate") } }
@@ -44,6 +45,7 @@ final class Prefs: ObservableObject {
 
     // Dock
     @Published var showDock: Bool { didSet { d.set(showDock, forKey: "showDock") } }
+    @Published var autoHideDock: Bool { didSet { d.set(autoHideDock, forKey: "autoHideDock") } }
     @Published var dockIconSize: Double { didSet { d.set(dockIconSize, forKey: "dockIconSize") } }
     @Published var dockMagnify: Bool { didSet { d.set(dockMagnify, forKey: "dockMagnify") } }
     @Published var showRunningApps: Bool { didSet { d.set(showRunningApps, forKey: "showRunningApps") } }
@@ -75,6 +77,8 @@ final class Prefs: ObservableObject {
             "appearanceMode": "auto",
             "showTopBar": true,
             "topBarStyle": "island",
+            "autoHideTopBar": true,
+            "autoHideDock": true,
             "use24Hour": false,
             "showDate": true,
             "showCPU": true,
@@ -93,6 +97,8 @@ final class Prefs: ObservableObject {
         appearanceMode = d.string(forKey: "appearanceMode") ?? "auto"
         showTopBar = d.bool(forKey: "showTopBar")
         topBarStyle = d.string(forKey: "topBarStyle") ?? "island"
+        autoHideTopBar = d.bool(forKey: "autoHideTopBar")
+        autoHideDock = d.bool(forKey: "autoHideDock")
         use24Hour = d.bool(forKey: "use24Hour")
         showDate = d.bool(forKey: "showDate")
         showCPU = d.bool(forKey: "showCPU")
