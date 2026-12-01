@@ -13,6 +13,8 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     private let volumeID = NSTouchBarItem.Identifier("com.glassmac.volume")
     private let toolsID = NSTouchBarItem.Identifier("com.glassmac.tools")
     private let windowsID = NSTouchBarItem.Identifier("com.glassmac.windows")
+    private let lightID = NSTouchBarItem.Identifier("com.glassmac.lights")
+    private var lightBar: NSTouchBar?
 
     private var trayItem: NSCustomTouchBarItem?
     private var bar: NSTouchBar?
@@ -83,6 +85,36 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         titleTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.updateTitle() }
     }
 
+    /// Vinyl Mode's light show: play/pause plus bars of light across the whole Touch Bar.
+    func presentLightShow() {
+        guard isSupported else { return }
+        let tb = NSTouchBar()
+        tb.delegate = self
+        tb.defaultItemIdentifiers = [playID, lightID]
+        lightBar = tb
+        let cls: AnyObject = NSTouchBar.self
+        let modern = NSSelectorFromString("presentSystemModalTouchBar:systemTrayItemIdentifier:")
+        let older = NSSelectorFromString("presentSystemModalFunctionBar:systemTrayItemIdentifier:")
+        if cls.responds(to: modern) {
+            _ = cls.perform(modern, with: tb, with: trayID.rawValue)
+        } else if cls.responds(to: older) {
+            _ = cls.perform(older, with: tb, with: trayID.rawValue)
+        }
+    }
+
+    func dismissLightShow() {
+        guard let tb = lightBar else { return }
+        lightBar = nil
+        let cls: AnyObject = NSTouchBar.self
+        let modern = NSSelectorFromString("dismissSystemModalTouchBar:")
+        let older = NSSelectorFromString("dismissSystemModalFunctionBar:")
+        if cls.responds(to: modern) {
+            _ = cls.perform(modern, with: tb)
+        } else if cls.responds(to: older) {
+            _ = cls.perform(older, with: tb)
+        }
+    }
+
     private func dismiss() {
         guard let tb = bar else { return }
         let cls: AnyObject = NSTouchBar.self
@@ -104,6 +136,10 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
                 button("playpause.fill", #selector(playPause)),
                 button("forward.fill", #selector(next))
             ])
+        case lightID:
+            let item = NSCustomTouchBarItem(identifier: identifier)
+            item.view = TouchBarLightView(frame: NSRect(x: 0, y: 0, width: 560, height: 30))
+            return item
         case titleID:
             let item = NSCustomTouchBarItem(identifier: identifier)
             let field = NSTextField(labelWithString: "")

@@ -124,6 +124,11 @@ final class Prefs: ObservableObject {
     @Published var siriColorLearned: Bool { didSet { d.set(siriColorLearned, forKey: "siriColorLearned") } }
     @Published var siriColorThreshold: Double { didSet { d.set(siriColorThreshold, forKey: "siriColorThreshold") } }
     @Published var siriColorProfile: [Double] { didSet { d.set(siriColorProfile, forKey: "siriColorProfile") } }
+    // 4.6 Vinyl atmosphere
+    @Published var vinylAtmosphere: Bool { didSet { d.set(vinylAtmosphere, forKey: "vinylAtmosphere") } }
+    @Published var vinylLevelSource: String { didSet { d.set(vinylLevelSource, forKey: "vinylLevelSource") } }
+    @Published var vinylMeters: Bool { didSet { d.set(vinylMeters, forKey: "vinylMeters") } }
+    @Published var vinylTouchBar: Bool { didSet { d.set(vinylTouchBar, forKey: "vinylTouchBar") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -232,7 +237,11 @@ final class Prefs: ObservableObject {
             "siriBoxSize": 66.0,
             "siriColorLearned": false,
             "siriColorThreshold": 0.2,
-            "siriColorProfile": [Double]()
+            "siriColorProfile": [Double](),
+            "vinylAtmosphere": true,
+            "vinylLevelSource": "beat",
+            "vinylMeters": true,
+            "vinylTouchBar": true
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -316,6 +325,10 @@ final class Prefs: ObservableObject {
         siriColorLearned = d.bool(forKey: "siriColorLearned")
         siriColorThreshold = d.double(forKey: "siriColorThreshold")
         siriColorProfile = (d.array(forKey: "siriColorProfile") as? [Double]) ?? []
+        vinylAtmosphere = d.bool(forKey: "vinylAtmosphere")
+        vinylLevelSource = d.string(forKey: "vinylLevelSource") ?? "beat"
+        vinylMeters = d.bool(forKey: "vinylMeters")
+        vinylTouchBar = d.bool(forKey: "vinylTouchBar")
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

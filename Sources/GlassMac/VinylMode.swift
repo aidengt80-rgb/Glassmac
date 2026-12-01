@@ -54,6 +54,8 @@ final class VinylMode: ObservableObject {
 
         fade([scene, room], to: 1, duration: 0.9)
         spinner.start()
+        MusicLevel.shared.setRunning(true)
+        if prefs.vinylTouchBar { TouchBarController.shared.presentLightShow() }
         Crackle.shared.update()
         IslandCenter.shared.show(IslandActivity(symbol: "opticaldisc", title: "Vinyl Mode",
                                                 subtitle: "Drop the needle. Press ⌃⌥R to leave",
@@ -74,6 +76,8 @@ final class VinylMode: ObservableObject {
             for p in old { p?.orderOut(nil) }
         }
         spinner.stop()
+        MusicLevel.shared.setRunning(false)
+        TouchBarController.shared.dismissLightShow()
         Crackle.shared.update()
         if let previous = UserDefaults.standard.string(forKey: "tintBeforeVinyl") {
             Prefs.shared.tint = previous
@@ -160,6 +164,7 @@ final class RecordSpinner: ObservableObject {
 // MARK: - The scene
 
 struct TurntableScene: View {
+    @ObservedObject var prefs = Prefs.shared
     @ObservedObject var media = MediaController.shared
     @ObservedObject var textures = VinylTextures.shared
     var onExit: () -> Void
@@ -172,6 +177,9 @@ struct TurntableScene: View {
                     .position(x: geo.size.width * 0.58, y: geo.size.height * 0.52)
                 SleeveCard()
                     .position(x: geo.size.width * 0.18, y: geo.size.height * 0.56)
+                if prefs.vinylAtmosphere {
+                    AtmosphereView()
+                }
                 GrainView().opacity(0.06)
             }
         }
@@ -216,6 +224,7 @@ struct RoomBackdrop: View {
 
 /// The turntable: walnut plinth, brushed platter, felt mat, record, tonearm and brass controls.
 struct TurntableView: View {
+    @ObservedObject var prefs = Prefs.shared
     let size: CGSize
     var onPowerOff: () -> Void
     @ObservedObject var media = MediaController.shared
@@ -248,6 +257,10 @@ struct TurntableView: View {
                 .position(x: size.width * 0.1, y: size.height * 0.16)
             controls
                 .position(x: size.width * 0.86, y: size.height * 0.84)
+            if prefs.vinylMeters {
+                VUMeters(width: size.height * 0.17)
+                    .position(x: size.width * 0.925, y: size.height * 0.58)
+            }
         }
         .frame(width: size.width, height: size.height)
     }
@@ -766,12 +779,14 @@ struct SleeveCard: View {
 /// Warm lamp light over the whole screen, tinted by the album.
 struct RoomGlowView: View {
     @ObservedObject var media = MediaController.shared
+    @ObservedObject var music = MusicLevel.shared
 
     var body: some View {
         let tint: Color = media.artworkColors.first ?? Color(red: 1.0, green: 0.6, blue: 0.3)
         return ZStack {
             Color(red: 1.0, green: 0.62, blue: 0.3).opacity(0.06)
-            RadialGradient(gradient: Gradient(colors: [Color.clear, tint.opacity(0.18)]),
+            // The edges of the screen breathe with the music.
+            RadialGradient(gradient: Gradient(colors: [Color.clear, tint.opacity(0.12 + 0.16 * music.level)]),
                            center: .center, startRadius: 250, endRadius: 1000)
             RadialGradient(gradient: Gradient(colors: [Color.clear, Color.black.opacity(0.28)]),
                            center: .center, startRadius: 450, endRadius: 1200)
@@ -895,6 +910,7 @@ struct VinylSettings: View {
                 LabeledSlider(label: "Crackle volume", left: "Faint", right: "Loud", value: $prefs.vinylCrackleVolume, range: 0.05...1)
             }
             Toggle("Warm lamp light over the whole screen", isOn: $prefs.vinylRoomGlow)
+            AtmosphereSettings()
             Toggle("Switch the glass to walnut and brass", isOn: $prefs.vinylWalnutTheme)
             Toggle("Show the turntable full screen when I'm away", isOn: $prefs.vinylIdleScreen)
             if prefs.vinylIdleScreen {

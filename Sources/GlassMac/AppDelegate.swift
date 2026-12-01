@@ -167,6 +167,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         prefs.$widgetSize.removeDuplicates().dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.rebuildWidgets() } }
             .store(in: &cancellables)
+        prefs.$vinylLevelSource.removeDuplicates().dropFirst()
+            .sink { _ in DispatchQueue.main.async { MusicLevel.shared.sourceChanged() } }
+            .store(in: &cancellables)
         prefs.$newsSource.removeDuplicates().dropFirst()
             .sink { _ in DispatchQueue.main.async { NewsService.shared.refresh() } }
             .store(in: &cancellables)
