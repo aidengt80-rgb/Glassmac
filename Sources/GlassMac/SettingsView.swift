@@ -555,7 +555,12 @@ struct HelpPage: View {
                             .font(.system(size: 11))
                             .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button("Check for updates") { updater.check() }
+                        if updater.isAvailable {
+                            Button("Install update now") { updater.install() }
+                                .buttonStyle(GlassButtonStyle(prominent: true))
+                        } else {
+                            Button("Check for updates") { updater.check() }
+                        }
                     }
                     .frame(maxWidth: 220, alignment: .trailing)
                 }

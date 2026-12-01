@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var focusHotKey: HotKey?
     private var focusHidden = false      // ⌥⌘G "hide everything"
     private var focusItem: NSMenuItem!
+    private var updateItem: NSMenuItem!
     private var cancellables = Set<AnyCancellable>()
 
     // Auto-hide state
@@ -143,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Welcome & Quick Setup…", action: #selector(showWelcome), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Help & Version \(AppInfo.version)…", action: #selector(openHelp), keyEquivalent: "").target = self
         menu.addItem(.separator())
+        updateItem = menu.addItem(withTitle: "Install Update", action: #selector(installUpdate), keyEquivalent: "")
+        updateItem.target = self
+        updateItem.isHidden = true
         focusItem = menu.addItem(withTitle: "Hide Everything   ⌥⌘G", action: #selector(toggleFocus), keyEquivalent: "")
         focusItem.target = self
         showTopBarItem = menu.addItem(withTitle: "Show Top Bar", action: #selector(toggleShowTopBar), keyEquivalent: "")
@@ -163,6 +167,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         autoHideTopBarItem.state = prefs.autoHideTopBar ? .on : .off
         showDockItem.state = prefs.showDock ? .on : .off
         autoHideDockItem.state = prefs.autoHideDock ? .on : .off
+        updateItem.isHidden = !Updater.shared.isAvailable
+        updateItem.title = "✨ Install Update and Restart"
         focusItem.title = focusHidden ? "Show Everything   ⌥⌘G" : "Hide Everything   ⌥⌘G"
     }
 
@@ -183,6 +189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MediaController.shared.playPause()
         })
     }
+
+    @objc func installUpdate() { Updater.shared.install() }
 
     @objc func toggleFocus() {
         focusHidden.toggle()

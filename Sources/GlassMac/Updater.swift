@@ -112,7 +112,7 @@ final class Updater: ObservableObject {
         case .idle: return "Not checked yet"
         case .checking: return "Checking for updates…"
         case .upToDate: return "You're on the newest version ✨"
-        case .available(let n): return n == 1 ? "1 update ready to install" : "\(n) updates ready to install"
+        case .available(let n): return (n == 1 ? "1 update" : "\(n) updates") + " ready. Click \"Install update now\"."
         case .installing: return "Updating… GlassMac will restart by itself"
         case .notSetUp: return "Updates aren't connected yet (no update source set)"
         case .failed(let why): return why
