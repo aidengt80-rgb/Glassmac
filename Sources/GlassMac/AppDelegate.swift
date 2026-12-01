@@ -205,12 +205,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .dropFirst()
             .receive(on: RunLoop.main)
             .sink { charging in
-                let pct = SystemStats.shared.batteryPercent ?? 0
-                IslandCenter.shared.show(IslandActivity(symbol: charging ? "bolt.fill" : "battery.25",
-                                                        title: charging ? "Charging" : "On battery",
-                                                        subtitle: "\(pct)%",
-                                                        tint: charging ? .green : .white,
-                                                        progress: Double(pct) / 100))
+                let pct: Int = SystemStats.shared.batteryPercent ?? 0
+                let symbol: String = charging ? "bolt.fill" : "battery.25"
+                let title: String = charging ? "Charging" : "On battery"
+                let tint: Color = charging ? Color.green : Color.white
+                let level: Double = Double(pct) / 100
+                IslandCenter.shared.show(IslandActivity(symbol: symbol, title: title, subtitle: "\(pct)%",
+                                                        tint: tint, progress: level))
             }
             .store(in: &cancellables)
 

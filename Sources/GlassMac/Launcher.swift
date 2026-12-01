@@ -117,9 +117,17 @@ enum AppCatalog {
             }
             return 3
         }
-        return apps.compactMap { a in score(a.name).map { (a, $0) } }
-            .sorted { $0.1 == $1.1 ? $0.0.name < $1.0.name : $0.1 < $1.1 }
-            .map { $0.0 }
+        var scored: [(app: AppEntry, rank: Int)] = []
+        for a in apps {
+            if let r = score(a.name) { scored.append((app: a, rank: r)) }
+        }
+        scored.sort { (x: (app: AppEntry, rank: Int), y: (app: AppEntry, rank: Int)) -> Bool in
+            if x.rank != y.rank { return x.rank < y.rank }
+            return x.app.name < y.app.name
+        }
+        var result: [AppEntry] = []
+        for item in scored { result.append(item.app) }
+        return result
     }
 }
 
@@ -135,16 +143,22 @@ struct LauncherView: View {
     @State private var appeared = false
 
     static let columns = 7
+    static let gridWidth: CGFloat = 7 * 136 + 20
 
     private var results: [AppEntry] { AppCatalog.filter(apps, query) }
+
+    private var backdropGradient: Gradient {
+        let first: Color = prefs.tintColors[0].opacity(0.25)
+        let last: Color = prefs.tintColors[1].opacity(0.2)
+        return Gradient(colors: [first, Color.clear, last])
+    }
 
     var body: some View {
         ZStack {
             // Tap outside the grid to close.
             VisualEffect(material: .fullScreenUI)
                 .overlay(Color.black.opacity(0.25))
-                .overlay(LinearGradient(gradient: Gradient(colors: [prefs.tintColors[0].opacity(0.25), Color.clear, prefs.tintColors[1].opacity(0.2)]),
-                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(LinearGradient(gradient: backdropGradient, startPoint: .topLeading, endPoint: .bottomTrailing))
                 .onTapGesture { onClose() }
 
             VStack(spacing: 26) {
@@ -175,7 +189,7 @@ struct LauncherView: View {
                         withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(s, anchor: .center) }
                     }
                 }
-                .frame(maxWidth: CGFloat(LauncherView.columns) * 136 + 20)
+                .frame(maxWidth: LauncherView.gridWidth)
             }
             .padding(.top, 70)
             .padding(.bottom, 50)

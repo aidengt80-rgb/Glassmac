@@ -146,7 +146,10 @@ final class DockModel: ObservableObject {
             let ox = tile.midX - total / 2, oy = tile.midY - total / 2
             for r in 0..<3 {
                 for c in 0..<3 {
-                    let d = NSRect(x: ox + CGFloat(c) * (dot + gap), y: oy + CGFloat(r) * (dot + gap), width: dot, height: dot)
+                    let step: CGFloat = dot + gap
+                    let dx: CGFloat = ox + CGFloat(c) * step
+                    let dy: CGFloat = oy + CGFloat(r) * step
+                    let d = NSRect(x: dx, y: dy, width: dot, height: dot)
                     NSBezierPath(roundedRect: d, xRadius: 10, yRadius: 10).fill()
                 }
             }

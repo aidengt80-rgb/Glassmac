@@ -56,54 +56,62 @@ struct IslandView: View {
         let open = center.current != nil
         return ZStack(alignment: .top) {
             // The black capsule morphs from a tiny pill into a wide card, like the iPhone.
-            RoundedRectangle(cornerRadius: open ? 26 : 17, style: .continuous)
-                .fill(Color.black.opacity(prefs.islandStyle == "black" ? 0.92 : 0))
-                .background(
-                    Group {
-                        if prefs.islandStyle != "black" {
-                            GlassBackground(radius: open ? 26 : 17)
-                        }
-                    }
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: open ? 26 : 17, style: .continuous)
-                        .strokeBorder(GlassBackground.rimGradient, lineWidth: prefs.islandStyle == "black" ? 0.6 : 0)
-                )
-                .frame(width: open ? 400 : 120, height: open ? 64 : 30)
-                .shadow(color: Color.black.opacity(open ? 0.35 : 0), radius: 18, x: 0, y: 8)
+            capsule(open: open)
 
             if let a = center.current {
-                HStack(spacing: 12) {
-                    leading(a)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(a.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                        if !a.subtitle.isEmpty {
-                            Text(a.subtitle).font(.system(size: 12)).opacity(0.7).lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if let p = a.progress {
-                        ZStack {
-                            Circle().stroke(Color.white.opacity(0.2), lineWidth: 3.5)
-                            Circle().trim(from: 0, to: CGFloat(p))
-                                .stroke(a.tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                        }
-                        .frame(width: 26, height: 26)
-                    } else if MediaController.shared.isPlaying && a.image != nil {
-                        EqualizerBars(playing: true).foregroundColor(a.tint)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .frame(width: 400, height: 64)
-                .foregroundColor(prefs.islandStyle == "black" ? .white : .primary)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.6, anchor: .top)),
-                                        removal: .opacity))
+                card(a)
             }
         }
         .opacity(open ? 1 : 0)
         .frame(width: IslandView.windowSize.width, height: IslandView.windowSize.height, alignment: .top)
         .padding(.top, 6)
+    }
+
+    private func card(_ a: IslandActivity) -> some View {
+        let textColor: Color = prefs.islandStyle == "black" ? .white : .primary
+        let appear: AnyTransition = AnyTransition.opacity.combined(with: .scale(scale: 0.6, anchor: .top))
+        return HStack(spacing: 12) {
+            leading(a)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(a.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                if !a.subtitle.isEmpty {
+                    Text(a.subtitle).font(.system(size: 12)).opacity(0.7).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            if let p = a.progress {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.2), lineWidth: 3.5)
+                    Circle().trim(from: 0, to: CGFloat(p))
+                        .stroke(a.tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 26, height: 26)
+            } else if MediaController.shared.isPlaying && a.image != nil {
+                EqualizerBars(playing: true).foregroundColor(a.tint)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(width: 400, height: 64)
+        .foregroundColor(textColor)
+        .transition(.asymmetric(insertion: appear, removal: .opacity))
+    }
+
+    private func capsule(open: Bool) -> some View {
+        let radius: CGFloat = open ? 26 : 17
+        let width: CGFloat = open ? 400 : 120
+        let height: CGFloat = open ? 64 : 30
+        let black: Bool = prefs.islandStyle == "black"
+        let fill: Color = Color.black.opacity(black ? 0.92 : 0)
+        let rim: CGFloat = black ? 0.6 : 0
+        let shadow: Color = Color.black.opacity(open ? 0.35 : 0)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return shape
+            .fill(fill)
+            .background(Group { if !black { GlassBackground(radius: radius) } })
+            .overlay(shape.strokeBorder(GlassBackground.rimGradient, lineWidth: rim))
+            .frame(width: width, height: height)
+            .shadow(color: shadow, radius: 18, x: 0, y: 8)
     }
 
     @ViewBuilder private func leading(_ a: IslandActivity) -> some View {
