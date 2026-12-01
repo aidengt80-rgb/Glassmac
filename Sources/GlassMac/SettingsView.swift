@@ -298,6 +298,9 @@ struct TopBarPage: View {
                 .pickerStyle(RadioGroupPickerStyle())
                 .labelsHidden()
             }
+            SettingsCard("Clean wallpaper") {
+                DesktopIconsToggle()
+            }
             SettingsCard("Apple's menu bar") {
                 Hint("Hide Apple's grey menu bar so only the glass one shows. Your app menus (File, Edit…) still slide down when you push the mouse to the very top of the screen.")
                 HStack {
@@ -1003,6 +1006,20 @@ struct TouchBarSettings: View {
             if !TouchBarController.shared.isSupported {
                 Hint("This Mac doesn't have a Touch Bar, or macOS didn't allow the button.")
             }
+        }
+    }
+}
+
+struct DesktopIconsToggle: View {
+    @State private var hidden: Bool = MacTweaks.desktopIconsHidden
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Hide files and folders on the desktop", isOn: Binding(get: { hidden }, set: { v in
+                hidden = v
+                MacTweaks.setDesktopIconsHidden(v)
+            }))
+            Hint("Keeps your wallpaper clean. Nothing is moved or deleted: your files stay in Finder → Desktop. Shortcut: ✨ menu → Hide Desktop Icons.")
         }
     }
 }

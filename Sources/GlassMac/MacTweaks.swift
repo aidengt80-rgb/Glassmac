@@ -68,6 +68,25 @@ enum MacTweaks {
                                                 tint: Color(red: 0.35, green: 0.85, blue: 1.0)))
     }
 
+    /// Hides (or brings back) the files and folders on the desktop, so the wallpaper stays clean.
+    /// They're still in the Desktop folder in Finder; nothing is moved or deleted.
+    static func setDesktopIconsHidden(_ hidden: Bool) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = run("/usr/bin/defaults", ["write", "com.apple.finder", "CreateDesktop", "-bool", hidden ? "false" : "true"])
+            _ = run("/usr/bin/killall", ["Finder"])
+        }
+        UserDefaults.standard.set(hidden, forKey: "desktopIconsHidden")
+        let title: String = hidden ? "Desktop tidied" : "Desktop icons are back"
+        let subtitle: String = hidden ? "Your files are safe in Finder → Desktop" : "Files show on the desktop again"
+        IslandCenter.shared.show(IslandActivity(symbol: "photo", title: title, subtitle: subtitle,
+                                                tint: Color(red: 0.35, green: 0.85, blue: 1.0)))
+    }
+
+    static var desktopIconsHidden: Bool {
+        let out: String = output("/usr/bin/defaults", ["read", "com.apple.finder", "CreateDesktop"]) ?? "1"
+        return out == "0" || out.lowercased() == "false"
+    }
+
     static func openMenuBarSettings() {
         let candidates = [
             "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension", // macOS 13+

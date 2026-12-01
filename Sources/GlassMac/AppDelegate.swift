@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var toolHotKeys: [HotKey] = []
     private var keepAwakeItem: NSMenuItem!
     private var cleanUpPanel: GlassPanel?
+    private var desktopItem: NSMenuItem!
     private var badgeShown = false
 
     // Menu items whose tick marks we update
@@ -353,6 +354,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Clipboard History   ⌃⌥V", action: #selector(toggleClipboard), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Vinyl Mode   ⌃⌥R", action: #selector(toggleVinyl), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Clean Up (close other apps)   ⌃⌥K", action: #selector(cleanUpNow), keyEquivalent: "").target = self
+        desktopItem = menu.addItem(withTitle: "Hide Desktop Icons", action: #selector(toggleDesktopIcons), keyEquivalent: "")
+        desktopItem.target = self
         keepAwakeItem = menu.addItem(withTitle: "Keep Mac Awake", action: #selector(toggleKeepAwake), keyEquivalent: "")
         keepAwakeItem.target = self
         focusItem = menu.addItem(withTitle: "Hide Everything   ⌥⌘G", action: #selector(toggleFocus), keyEquivalent: "")
@@ -378,6 +381,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateItem.isHidden = !Updater.shared.isAvailable
         updateItem.title = "✨ Install Update and Restart"
         keepAwakeItem.state = KeepAwake.shared.isOn ? .on : .off
+        desktopItem.state = UserDefaults.standard.bool(forKey: "desktopIconsHidden") ? .on : .off
         focusItem.title = focusHidden ? "Show Everything   ⌥⌘G" : "Hide Everything   ⌥⌘G"
     }
 
@@ -544,6 +548,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quitAndRestore() {
         MacTweaks.restoreRealDock()
+        if UserDefaults.standard.bool(forKey: "desktopIconsHidden") {
+            UserDefaults.standard.set(false, forKey: "desktopIconsHidden")
+            _ = MacTweaks.run("/usr/bin/defaults", ["write", "com.apple.finder", "CreateDesktop", "-bool", "true"])
+            _ = MacTweaks.run("/usr/bin/killall", ["Finder"])
+        }
         MacTweaks.setMenuBarAutoHide(false)
         NSApp.terminate(nil)
     }
@@ -606,6 +615,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func cleanUpNow() { CleanUp.run() }
     @objc private func toggleVinyl() { VinylMode.shared.toggle() }
+    @objc private func toggleDesktopIcons() {
+        MacTweaks.setDesktopIconsHidden(!UserDefaults.standard.bool(forKey: "desktopIconsHidden"))
+    }
 
     @objc private func screensChanged() {
         layoutIsland()
