@@ -31,18 +31,81 @@ final class SiriGlowController {
         }
     }
 
-    /// Siri draws its window from a process named "Siri" (or a Siri helper). Window owner names
-    /// are readable without any special permission.
-    static func siriIsShowing() -> Bool {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+    /// Window owners that mean Siri is on screen. macOS 11 draws Siri from "SiriNCService"
+    /// (often shown as just "Siri"); "Teach GlassMac" in Settings can add others it spots.
+    static let knownOwners: [String] = ["siri", "sirincservice", "assistant", "assistantd", "siriactionsd", "corespeechd"]
+
+    /// System windows that come and go but are never Siri.
+    static let notSiri: Set<String> = ["Window Server", "Dock", "SystemUIServer", "Control Center", "Notification Center",
+                                       "Spotlight", "TextInputMenuAgent", "Screenshot", "loginwindow", "Finder"]
+
+    static func isSiriOwner(_ owner: String) -> Bool {
+        let o: String = owner.lowercased()
+        if o.contains("siri") { return true }
+        if knownOwners.contains(o) { return true }
+        return Prefs.shared.siriLearnedOwners.contains(owner)
+    }
+
+    /// Owner names and sizes of every visible window (no special permission needed).
+    static func visibleWindows() -> [(owner: String, size: CGSize)] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return [] }
+        let me: Int = Int(ProcessInfo.processInfo.processIdentifier)
+        var result: [(owner: String, size: CGSize)] = []
         for info in list {
-            guard let owner = info[kCGWindowOwnerName as String] as? String, owner.hasPrefix("Siri") else { continue }
+            guard let owner = info[kCGWindowOwnerName as String] as? String else { continue }
+            let pid: Int = (info[kCGWindowOwnerPID as String] as? Int) ?? 0
+            if pid == me { continue }
+            let alpha: Double = (info[kCGWindowAlpha as String] as? Double) ?? 1
+            if alpha < 0.05 { continue }
+            var size = CGSize.zero
             if let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
-               let b = CGRect(dictionaryRepresentation: boundsDict as CFDictionary), b.width > 60, b.height > 60 {
-                return true
+               let b = CGRect(dictionaryRepresentation: boundsDict as CFDictionary) {
+                size = b.size
             }
+            result.append((owner: owner, size: size))
+        }
+        return result
+    }
+
+    static func siriIsShowing() -> Bool {
+        for w in visibleWindows() where w.size.width > 60 && w.size.height > 40 {
+            if isSiriOwner(w.owner) { return true }
         }
         return false
+    }
+
+    // MARK: Teach GlassMac what Siri looks like on this Mac
+
+    /// Records which new windows appear in the next few seconds while you open Siri, saves their
+    /// owners so the glow knows them from now on, and writes a log you can share.
+    func learn(seconds: TimeInterval = 10, done: @escaping (String) -> Void) {
+        var baseline = Set<String>()
+        for w in SiriGlowController.visibleWindows() { baseline.insert(w.owner) }
+        var seen: [String: CGSize] = [:]
+        let started = Date()
+        Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { timer in
+            for w in SiriGlowController.visibleWindows() where !baseline.contains(w.owner) {
+                if SiriGlowController.notSiri.contains(w.owner) { continue }
+                if w.size.width > 60 && w.size.height > 40 { seen[w.owner] = w.size }
+            }
+            guard Date().timeIntervalSince(started) >= seconds else { return }
+            timer.invalidate()
+            var lines: [String] = ["GlassMac Siri check, \(Date())", "Windows already open: " + baseline.sorted().joined(separator: ", ")]
+            let found: [String] = seen.keys.sorted()
+            lines.append("New windows while Siri was open: " + (found.isEmpty ? "none" : found.joined(separator: ", ")))
+            let log: String = lines.joined(separator: "\n")
+            let path: String = NSHomeDirectory() + "/Library/Logs/GlassMac-siri.log"
+            try? log.write(toFile: path, atomically: true, encoding: .utf8)
+            let prefs = Prefs.shared
+            for owner in found where !prefs.siriLearnedOwners.contains(owner) {
+                prefs.siriLearnedOwners.append(owner)
+            }
+            if found.isEmpty {
+                done("No Siri window showed up. Try again and open Siri within 10 seconds.")
+            } else {
+                done("Learned: " + found.joined(separator: ", ") + ". The glow will now follow Siri.")
+            }
+        }
     }
 
     private func show() {

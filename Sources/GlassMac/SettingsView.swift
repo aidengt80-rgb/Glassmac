@@ -722,6 +722,7 @@ struct MediaPage: View {
                 LabeledSlider(label: "Speed", left: "Calm", right: "Lively", value: $prefs.siriSpeed, range: 0.3...2.5)
                 LabeledSlider(label: "Brightness", left: "Soft", right: "Vivid", value: $prefs.siriBrightness, range: 0.3...1.0)
                 Button("Preview the glow") { SiriGlowController.shared.preview(seconds: 6) }
+                SiriLearnRow()
                 Hint("Changes show up the next time the glow appears, so press Preview again after moving a slider.")
             }
         }
@@ -818,6 +819,37 @@ struct IslandSettings: View {
                 IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Hello from GlassMac",
                                                         subtitle: "This is your Dynamic Island", tint: Color(red: 0.35, green: 0.85, blue: 1.0),
                                                         progress: 0.72))
+            }
+        }
+    }
+}
+
+/// "Glow doesn't appear?" Click, open Siri, and GlassMac learns what Siri's window is called on this Mac.
+struct SiriLearnRow: View {
+    @ObservedObject var prefs = Prefs.shared
+    @State private var learning = false
+    @State private var result = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Button(learning ? "Open Siri now…" : "Glow not showing? Teach GlassMac") {
+                    learning = true
+                    result = ""
+                    SiriGlowController.shared.learn { text in
+                        learning = false
+                        result = text
+                    }
+                }
+                .disabled(learning)
+                if !prefs.siriLearnedOwners.isEmpty {
+                    Button("Forget") { prefs.siriLearnedOwners = [] }
+                }
+            }
+            if learning {
+                Hint("Now press Siri on the Touch Bar (or ⌘Space held down) within 10 seconds, and leave it open for a couple of seconds.")
+            } else if !result.isEmpty {
+                Hint(result + " A report is in ~/Library/Logs/GlassMac-siri.log.")
             }
         }
     }

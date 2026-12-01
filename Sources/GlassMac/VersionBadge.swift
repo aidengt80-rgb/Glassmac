@@ -8,7 +8,7 @@ struct VersionNote: Identifiable {
 
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "4.1"
+    static let fallbackVersion = "4.1.1"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion
@@ -16,6 +16,7 @@ enum AppInfo {
 
     /// Version history shown in Help (newest first).
     static let history: [VersionNote] = [
+        VersionNote(version: "4.1.1", notes: "Siri glow finds Siri on macOS 11 (Touch Bar too), plus a Teach GlassMac button that learns Siri on your Mac"),
         VersionNote(version: "4.1", notes: "Clean Up button on the desktop (⌃⌥K) that closes everything except Claude and apps you keep; Dynamic Island can stay on screen, with size, colour, timing and event choices; Siri glow colours, thickness, speed and brightness"),
         VersionNote(version: "4.0.2", notes: "Builds faster on older Swift: simpler app search, island and dock icon code"),
         VersionNote(version: "4.0.1", notes: "Fixes launching on macOS 11 Big Sur (colours and icons that only exist on macOS 12)"),

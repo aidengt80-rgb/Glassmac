@@ -97,6 +97,7 @@ final class Prefs: ObservableObject {
     @Published var siriSpeed: Double { didSet { d.set(siriSpeed, forKey: "siriSpeed") } }
     @Published var siriBrightness: Double { didSet { d.set(siriBrightness, forKey: "siriBrightness") } }
     @Published var cleanUpKeep: [String] { didSet { d.set(cleanUpKeep, forKey: "cleanUpKeep") } }
+    @Published var siriLearnedOwners: [String] { didSet { d.set(siriLearnedOwners, forKey: "siriLearnedOwners") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -182,7 +183,8 @@ final class Prefs: ObservableObject {
             "siriThickness": 1.0,
             "siriSpeed": 1.0,
             "siriBrightness": 1.0,
-            "cleanUpKeep": [String]()
+            "cleanUpKeep": [String](),
+            "siriLearnedOwners": [String]()
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -243,6 +245,7 @@ final class Prefs: ObservableObject {
         siriSpeed = d.double(forKey: "siriSpeed")
         siriBrightness = d.double(forKey: "siriBrightness")
         cleanUpKeep = d.stringArray(forKey: "cleanUpKeep") ?? []
+        siriLearnedOwners = d.stringArray(forKey: "siriLearnedOwners") ?? []
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {
