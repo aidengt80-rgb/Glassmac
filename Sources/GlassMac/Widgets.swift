@@ -2,13 +2,14 @@ import SwiftUI
 import AppKit
 
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case greeting, clock, calendar, battery, system, storage, note
+    case greeting, nowPlaying, clock, calendar, battery, system, storage, note
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .greeting: return "Greeting"
+        case .nowPlaying: return "Now Playing"
         case .storage: return "Storage"
         case .clock: return "Clock"
         case .calendar: return "Calendar"
@@ -21,6 +22,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .greeting: return "hand.wave"
+        case .nowPlaying: return "music.note"
         case .storage: return "internaldrive"
         case .clock: return "clock"
         case .calendar: return "calendar"
@@ -34,6 +36,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     var size: CGSize {
         switch self {
         case .greeting: return CGSize(width: 230, height: 100)
+        case .nowPlaying: return CGSize(width: 300, height: 200)
         case .storage: return CGSize(width: 230, height: 110)
         case .clock: return CGSize(width: 230, height: 120)
         case .calendar: return CGSize(width: 230, height: 215)
@@ -84,6 +87,7 @@ struct WidgetView: View {
         WidgetCard(kind: kind) {
             switch kind {
             case .greeting: GreetingWidget()
+            case .nowPlaying: NowPlayingWidget()
             case .storage: StorageWidget()
             case .clock: ClockWidget()
             case .calendar: CalendarWidget()

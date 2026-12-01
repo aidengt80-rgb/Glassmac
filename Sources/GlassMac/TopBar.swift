@@ -10,6 +10,10 @@ struct TopBarView: View {
     @ObservedObject var stats = SystemStats.shared
     var openSettings: () -> Void
     var onClockTap: () -> Void = {}
+    var onMediaTap: () -> Void = {}
+    var onLayoutTap: () -> Void = {}
+    var onWindowsTap: () -> Void = {}
+    @ObservedObject var media = MediaController.shared
 
     static let islandHeight: CGFloat = 34
     static let fullHeight: CGFloat = 26
@@ -56,11 +60,24 @@ struct TopBarView: View {
             Text(stats.frontAppName)
                 .fontWeight(.bold)
                 .lineLimit(1)
+
+            if prefs.showWindowButtons {
+                Image(systemName: "rectangle.split.2x1")
+                    .modifier(BarItem(action: onLayoutTap))
+                    .help("Arrange the front window")
+                Image(systemName: "macwindow.on.rectangle")
+                    .modifier(BarItem(action: onWindowsTap))
+                    .help("All windows (⌃⌥W)")
+            }
         }
     }
 
     private var rightItems: some View {
         HStack(spacing: 14) {
+            if prefs.showTopBarMedia && media.hasTrack {
+                TopBarMediaItem(onOpen: onMediaTap)
+                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+            }
             if prefs.showCPU {
                 HStack(spacing: 4) {
                     Image(systemName: "cpu")
@@ -91,6 +108,8 @@ struct TopBarView: View {
     static func islandWidth(prefs: Prefs) -> CGFloat {
         var w: CGFloat = 250        // sparkle + app name + padding
         if prefs.showCPU { w += 70 }
+        if prefs.showWindowButtons { w += 70 }
+        if prefs.showTopBarMedia && MediaController.shared.hasTrack { w += 230 }
         if prefs.showBattery && SystemStats.shared.batteryPercent != nil { w += 70 }
         if prefs.showDate { w += 95 }
         w += prefs.use24Hour ? 50 : 75

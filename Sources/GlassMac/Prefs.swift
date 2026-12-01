@@ -58,6 +58,14 @@ final class Prefs: ObservableObject {
     @Published var wallpaperColors: [Double] { didSet { d.set(wallpaperColors, forKey: "wallpaperColors") } } // r,g,b,r,g,b
     @Published var showDockFolders: Bool { didSet { d.set(showDockFolders, forKey: "showDockFolders") } }
     @Published var showDockHandle: Bool { didSet { d.set(showDockHandle, forKey: "showDockHandle") } }
+    // 3.0
+    @Published var mediaEnabled: Bool { didSet { d.set(mediaEnabled, forKey: "mediaEnabled") } }
+    @Published var showTopBarMedia: Bool { didSet { d.set(showTopBarMedia, forKey: "showTopBarMedia") } }
+    @Published var showWindowButtons: Bool { didSet { d.set(showWindowButtons, forKey: "showWindowButtons") } }
+    @Published var windowSnapping: Bool { didSet { d.set(windowSnapping, forKey: "windowSnapping") } }
+    @Published var windowShortcuts: Bool { didSet { d.set(windowShortcuts, forKey: "windowShortcuts") } }
+    @Published var windowGap: Double { didSet { d.set(windowGap, forKey: "windowGap") } }
+    @Published var siriGlow: Bool { didSet { d.set(siriGlow, forKey: "siriGlow") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var noteText: String { didSet { d.set(noteText, forKey: "noteText") } }
 
@@ -106,10 +114,17 @@ final class Prefs: ObservableObject {
             "dockMagnify": true,
             "showRunningApps": true,
             "pinnedApps": Prefs.defaultPinned,
-            "enabledWidgets": ["greeting", "clock", "calendar"],
+            "enabledWidgets": ["greeting", "nowPlaying", "clock", "calendar"],
             "wallpaperColors": [Double](),
             "showDockFolders": true,
             "autoUpdate": true,
+            "mediaEnabled": true,
+            "showTopBarMedia": true,
+            "showWindowButtons": true,
+            "windowSnapping": true,
+            "windowShortcuts": true,
+            "windowGap": 8.0,
+            "siriGlow": true,
             "showDockHandle": true,
             "noteText": "Click here to type a note ✏️"
         ])
@@ -135,8 +150,25 @@ final class Prefs: ObservableObject {
         wallpaperColors = (d.array(forKey: "wallpaperColors") as? [Double]) ?? []
         showDockFolders = d.bool(forKey: "showDockFolders")
         autoUpdate = d.bool(forKey: "autoUpdate")
+        mediaEnabled = d.bool(forKey: "mediaEnabled")
+        showTopBarMedia = d.bool(forKey: "showTopBarMedia")
+        showWindowButtons = d.bool(forKey: "showWindowButtons")
+        windowSnapping = d.bool(forKey: "windowSnapping")
+        windowShortcuts = d.bool(forKey: "windowShortcuts")
+        windowGap = d.double(forKey: "windowGap")
+        siriGlow = d.bool(forKey: "siriGlow")
+
         showDockHandle = d.bool(forKey: "showDockHandle")
         noteText = d.string(forKey: "noteText") ?? ""
+
+        // First launch of 3.0: put the new Now Playing widget on the desktop once.
+        if !d.bool(forKey: "migratedTo3") {
+            d.set(true, forKey: "migratedTo3")
+            if !enabledWidgets.contains("nowPlaying") {
+                enabledWidgets.append("nowPlaying")
+                d.set(enabledWidgets, forKey: "enabledWidgets")
+            }
+        }
     }
 
     func isWidgetOn(_ kind: WidgetKind) -> Bool { enabledWidgets.contains(kind.rawValue) }

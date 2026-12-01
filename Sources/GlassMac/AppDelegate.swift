@@ -3,6 +3,7 @@ import SwiftUI
 import Combine
 import QuartzCore
 import Carbon.HIToolbox
+import ApplicationServices
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let prefs = Prefs.shared
@@ -14,7 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var widgets: [WidgetKind: GlassPanel] = [:]
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
-    private var calendarDropdown: GlassPanel?
+    private var dropdown: GlassPanel?
+    private var openDropdownKind: Dropdown?
+    private var windowHotKeys: [HotKey] = []
     private var dropdownClickMonitor: Any?
     private var focusHotKey: HotKey?
     private var focusHidden = false      // ⌥⌘G "hide everything"
@@ -62,6 +65,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .sink { [weak self] _ in self?.layoutDock() }
             .store(in: &cancellables)
 
+        // Music starts or stops → the island grows or shrinks to fit the mini player.
+        MediaController.shared.$title
+            .map { !$0.isEmpty }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.layoutTopBar() }
+            .store(in: &cancellables)
+
         // Battery appears a moment after launch → island width can change.
         SystemStats.shared.$batteryPercent
             .map { $0 != nil }
@@ -80,6 +91,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Watch the mouse so auto-hidden bars slide in at the screen edges.
         mouseTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
             self?.checkMouseForAutoHide()
+        }
+
+        // 3.0: music, window control and the Siri glow.
+        _ = MediaController.shared
+        _ = WindowManager.shared
+        SnapController.shared.start()
+        SiriGlowController.shared.start()
+        registerWindowHotKeys()
+        // Window control needs Accessibility permission. Ask once per new build (macOS forgets it after an update).
+        if !AXIsProcessTrusted() && UserDefaults.standard.string(forKey: "axPromptBuild") != AppInfo.build {
+            UserDefaults.standard.set(AppInfo.build, forKey: "axPromptBuild")
+            let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+            _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
         }
 
         // ⌥⌘G hides or shows everything, from any app.
@@ -142,9 +166,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         focusItem.title = focusHidden ? "Show Everything   ⌥⌘G" : "Hide Everything   ⌥⌘G"
     }
 
+    /// ⌃⌥ + arrows / letters arrange the front window; ⌃⌥W opens the window switcher.
+    private func registerWindowHotKeys() {
+        windowHotKeys = []
+        for (i, layout) in WindowLayout.allCases.enumerated() {
+            windowHotKeys.append(HotKey(keyCode: layout.keyCode, modifiers: controlKey | optionKey, id: UInt32(100 + i)) {
+                guard Prefs.shared.windowShortcuts else { return }
+                WindowManager.shared.apply(layout)
+            })
+        }
+        windowHotKeys.append(HotKey(keyCode: kVK_ANSI_W, modifiers: controlKey | optionKey, id: 99) { [weak self] in
+            guard Prefs.shared.windowShortcuts else { return }
+            self?.toggleDropdown(.windows)
+        })
+        windowHotKeys.append(HotKey(keyCode: kVK_ANSI_P, modifiers: controlKey | optionKey, id: 98) {
+            MediaController.shared.playPause()
+        })
+    }
+
     @objc func toggleFocus() {
         focusHidden.toggle()
-        closeCalendarDropdown()
+        closeDropdown()
         refreshAll()
     }
 
@@ -211,39 +253,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: Calendar dropdown (click the time in the top bar)
+    // MARK: Dropdowns under the top bar (calendar, music player, window layouts, window switcher)
 
-    private func toggleCalendarDropdown() {
-        if calendarDropdown != nil { closeCalendarDropdown(); return }
+    enum Dropdown { case calendar, media, layout, windows }
+
+    private func toggleDropdown(_ kind: Dropdown) {
+        if openDropdownKind == kind { closeDropdown(); return }
+        closeDropdown(animated: false)
         guard let screen = mainScreen else { return }
         let panel = GlassPanel(level: .floating)
-        panel.contentView = NSHostingView(rootView: CalendarDropdownView())
-        let size = CalendarDropdownView.windowSize
-        let barFrame = topBarShownFrame
-        let x = min(barFrame.maxX - size.width + 6, screen.frame.maxX - size.width)
-        let y = min(barFrame.minY, screen.visibleFrame.maxY) - size.height + 8
-        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.allowsKey = false
+        let size: CGSize
+        let anchor: CGFloat   // 0 = left edge of the bar, 0.5 = middle, 1 = right edge
+        switch kind {
+        case .calendar:
+            panel.contentView = NSHostingView(rootView: CalendarDropdownView())
+            size = CalendarDropdownView.windowSize; anchor = 1
+        case .media:
+            panel.contentView = NSHostingView(rootView: MediaDropdownView())
+            size = MediaDropdownView.windowSize; anchor = 0.42
+        case .layout:
+            panel.contentView = NSHostingView(rootView: LayoutPickerView(onDone: { [weak self] in self?.closeDropdown() }))
+            size = LayoutPickerView.windowSize; anchor = 0
+        case .windows:
+            panel.contentView = NSHostingView(rootView: WindowSwitcherView(onDone: { [weak self] in self?.closeDropdown() }))
+            size = WindowSwitcherView.windowSize; anchor = 0
+        }
+        let bar = topBarShownFrame == .zero
+            ? NSRect(x: screen.frame.minX, y: screen.frame.maxY - TopBarView.fullHeight, width: screen.frame.width, height: TopBarView.fullHeight)
+            : topBarShownFrame
+        var x = bar.minX + (bar.width - size.width) * anchor
+        if anchor == 0 { x = bar.minX + 30 }
+        x = max(screen.frame.minX, min(x, screen.frame.maxX - size.width))
+        let top = min(bar.minY + (prefs.topBarStyle == "full" ? 0 : TopBarView.shadowMargin), screen.frame.maxY - TopBarView.fullHeight)
+        let target = NSRect(x: x, y: top - size.height + 14, width: size.width, height: size.height)
+        // Drops down with a little spring, like Control Center.
+        panel.setFrame(target.offsetBy(dx: 0, dy: 12), display: true)
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.2
+            ctx.duration = 0.28
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1.1)
+            panel.animator().setFrame(target, display: true)
             panel.animator().alphaValue = 1
         }
-        calendarDropdown = panel
+        dropdown = panel
+        openDropdownKind = kind
         // Click anywhere else to close it.
         dropdownClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            self?.closeCalendarDropdown()
+            self?.closeDropdown()
         }
     }
 
-    private func closeCalendarDropdown() {
+    private func closeDropdown(animated: Bool = true) {
         if let m = dropdownClickMonitor { NSEvent.removeMonitor(m) }
         dropdownClickMonitor = nil
-        guard let panel = calendarDropdown else { return }
-        calendarDropdown = nil
+        openDropdownKind = nil
+        guard let panel = dropdown else { return }
+        dropdown = nil
+        if !animated { panel.orderOut(nil); return }
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.15
+            ctx.duration = 0.16
             panel.animator().alphaValue = 0
+            panel.animator().setFrame(panel.frame.offsetBy(dx: 0, dy: 8), display: true)
         }, completionHandler: {
             panel.orderOut(nil)
         })
@@ -289,7 +361,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if topBar == nil {
             let panel = GlassPanel(level: .floating)
             panel.contentView = NSHostingView(rootView: TopBarView(openSettings: { [weak self] in self?.openSettings() },
-                                                                onClockTap: { [weak self] in self?.toggleCalendarDropdown() }))
+                                                                onClockTap: { [weak self] in self?.toggleDropdown(.calendar) },
+                                                                onMediaTap: { [weak self] in self?.toggleDropdown(.media) },
+                                                                onLayoutTap: { [weak self] in self?.toggleDropdown(.layout) },
+                                                                onWindowsTap: { [weak self] in self?.toggleDropdown(.windows) }))
             topBar = panel
         }
         let frame: NSRect
@@ -526,6 +601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func layoutWidgets() {
         guard let screen = mainScreen else { return }
         let area = screen.visibleFrame
+        var created: [WidgetKind] = []
         var x = area.maxX - 10
         var y = area.maxY - 50
         for kind in WidgetKind.allCases {
@@ -553,11 +629,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     _ = panel.setFrameUsingName(name)
                     panel.setContentSize(size)
                     widgets[kind] = panel
+                    created.append(kind)
                 }
                 widgets[kind]?.orderFrontRegardless()
             } else if let panel = widgets[kind] {
                 removeWidgetPanel(panel)
                 widgets[kind] = nil
+            }
+        }
+        separateOverlappingWidgets(new: created, area: area)
+    }
+
+    /// Widgets that just opened never land on top of each other (or off the screen):
+    /// any that would are moved to the nearest free spot, gliding there.
+    private func separateOverlappingWidgets(new: [WidgetKind], area: NSRect) {
+        guard !new.isEmpty else { return }
+        let m = WidgetKind.margin
+        let spacing: CGFloat = 12
+        func card(_ f: NSRect) -> NSRect { f.insetBy(dx: m, dy: m) }
+
+        var placed: [NSRect] = widgets.filter { !new.contains($0.key) }.map { card($0.value.frame) }
+        for kind in WidgetKind.allCases where new.contains(kind) {
+            guard let panel = widgets[kind] else { continue }
+            let c = card(panel.frame)
+            let onScreen = area.contains(c)
+            let clashes = placed.contains { $0.insetBy(dx: -spacing / 2, dy: -spacing / 2).intersects(c) }
+            if onScreen && !clashes { placed.append(c); continue }
+
+            // Scan columns from the right edge, top to bottom, for the first free spot.
+            var found: NSRect?
+            var colRight = area.maxX - 10
+            while found == nil && colRight - c.width > area.minX {
+                var top = area.maxY - 40
+                while top - c.height > area.minY + 60 {
+                    let candidate = NSRect(x: colRight - c.width, y: top - c.height, width: c.width, height: c.height)
+                    if !placed.contains(where: { $0.insetBy(dx: -spacing / 2, dy: -spacing / 2).intersects(candidate) }) {
+                        found = candidate
+                        break
+                    }
+                    top -= 20
+                }
+                colRight -= 40
+            }
+            let target = found ?? NSRect(x: area.maxX - 10 - c.width, y: area.maxY - 40 - c.height, width: c.width, height: c.height)
+            placed.append(target)
+            let frame = target.insetBy(dx: -m, dy: -m)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.35
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(frame, display: true)
             }
         }
     }

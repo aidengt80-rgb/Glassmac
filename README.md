@@ -2,6 +2,25 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## What's new in 3.0
+
+**Windows**
+- **Snap by dragging**: drag a window to the left or right edge for half the screen, a corner for a quarter, or the top for full screen. A glass preview shows where it will land.
+- **Keyboard shortcuts**: ⌃⌥ ← → ↑ ↓ for halves, ⌃⌥↩ to fill the screen, ⌃⌥C to center, ⌃⌥U/I/J/K for quarters, ⌃⌥D/F/G for thirds, and ⌃⌥E/T for two thirds.
+- **Glass layout picker** and **window switcher** (⌃⌥W) in the top bar. The switcher can bring back minimized windows too.
+- **Windows respect the glass**: arranged windows leave room for the glass top bar and a pinned dock, with an adjustable gap between them.
+
+**Music**
+- **Apple Music and Spotify**: a mini player in the top bar with artwork and moving equalizer bars. Click it for the big glass player with artwork, scrubbing, volume and shuffle.
+- **Now Playing widget**: its glass takes on the colours of the album art.
+- **⌃⌥P** plays or pauses from anywhere.
+
+**Effects**
+- **Siri glow**: an iPhone-style rainbow glow flows around the screen edges while Siri is listening. You can preview it in Settings → Music & Siri.
+- **Widgets never overlap** when they open. Any that would overlap glide to a free spot.
+
+**Permissions:** window control needs Accessibility, and music control needs Automation. macOS asks the first time you use each, so click OK or Allow. Because GlassMac rebuilds itself on every update, macOS may ask for Accessibility again after an update.
+
 ## What's new in 2.5
 
 - **Glass dock handle**: when the dock is hidden, a small glass bar at the bottom of the screen shows where it is, like the bar at the bottom of an iPhone. Hover over it and the dock slides up. You can turn it off in Settings → Dock.

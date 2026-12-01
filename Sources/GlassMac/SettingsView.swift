@@ -4,7 +4,7 @@ import AppKit
 // MARK: - Window layout: glass sidebar + page
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case themes, look, topBar, dock, widgets, extras, help, about
+    case themes, look, topBar, dock, widgets, windows, media, extras, help, about
     var id: String { rawValue }
 
     var title: String {
@@ -14,6 +14,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .topBar: return "Top Bar"
         case .dock: return "Dock"
         case .widgets: return "Widgets"
+        case .windows: return "Windows"
+        case .media: return "Music & Siri"
         case .extras: return "Shortcuts & Startup"
         case .help: return "Help"
         case .about: return "About"
@@ -27,6 +29,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .topBar: return "menubar.rectangle"
         case .dock: return "dock.rectangle"
         case .widgets: return "square.grid.2x2"
+        case .windows: return "macwindow.on.rectangle"
+        case .media: return "music.note"
         case .extras: return "keyboard"
         case .help: return "questionmark.circle"
         case .about: return "info.circle"
@@ -119,6 +123,8 @@ struct SettingsView: View {
         case .topBar: TopBarPage()
         case .dock: DockPage()
         case .widgets: WidgetsPage()
+        case .windows: WindowsPage()
+        case .media: MediaPage()
         case .extras: ExtrasPage(onShowWelcome: onShowWelcome)
         case .help: HelpPage()
         case .about: AboutPage()
@@ -588,6 +594,105 @@ struct HelpRow: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol).frame(width: 20)
             Text(text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - Windows
+
+struct WindowsPage: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var wm = WindowManager.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard("Permission") {
+                HStack(spacing: 8) {
+                    Image(systemName: wm.trusted ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                        .foregroundColor(wm.trusted ? .green : .orange)
+                    Text(wm.trusted ? "GlassMac can arrange your windows." : "GlassMac needs permission to move windows.")
+                        .font(.system(size: 13, weight: .medium))
+                }
+                if !wm.trusted {
+                    Hint("Click the button, then switch GlassMac on in Privacy & Security → Accessibility. After an update you may need to switch it off and on again.")
+                    Button("Allow window control") { wm.requestAccess() }
+                }
+            }
+            SettingsCard("Snapping") {
+                Toggle("Drag a window to a screen edge or corner to snap it", isOn: $prefs.windowSnapping)
+                Hint("Left or right edge = half the screen. Corners = a quarter. Top edge = fill the screen. A glass preview shows where it will go.")
+                LabeledSlider(label: "Space between windows", left: "None", right: "Roomy", value: $prefs.windowGap, range: 0...24)
+            }
+            SettingsCard("Top bar") {
+                Toggle("Show the layout and window-switcher buttons", isOn: $prefs.showWindowButtons)
+            }
+            SettingsCard("Keyboard shortcuts") {
+                Toggle("Use window shortcuts", isOn: $prefs.windowShortcuts)
+                VStack(spacing: 4) {
+                    ShortcutRow(name: "Window switcher", keys: "⌃⌥W")
+                    ForEach(WindowLayout.allCases) { layout in
+                        ShortcutRow(name: layout.title, keys: layout.shortcut)
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct ShortcutRow: View {
+    let name: String
+    let keys: String
+
+    var body: some View {
+        HStack {
+            Text(name).font(.system(size: 12))
+            Spacer()
+            Text(keys)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background(GlassBackground(radius: 6))
+        }
+    }
+}
+
+// MARK: - Music & Siri
+
+struct MediaPage: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var media = MediaController.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard("Now playing") {
+                if media.hasTrack {
+                    HStack(spacing: 12) {
+                        ArtworkView(size: 54, radius: 10)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(media.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                            Text(media.artist).font(.system(size: 12)).opacity(0.7).lineLimit(1)
+                        }
+                        Spacer()
+                        MediaButtons(size: 14)
+                    }
+                } else {
+                    Hint("Nothing is playing. Start a song in Apple Music or Spotify and it shows up here, in the top bar and in the Now Playing widget.")
+                }
+                if media.permissionProblem {
+                    Hint("macOS is blocking GlassMac from talking to your music app. Open System Settings → Privacy & Security → Automation and switch on Music (and Spotify) under GlassMac.")
+                }
+            }
+            SettingsCard("Music controls") {
+                Toggle("Control Apple Music and Spotify", isOn: $prefs.mediaEnabled)
+                Toggle("Mini player in the top bar", isOn: $prefs.showTopBarMedia)
+                Toggle(isOn: Binding(get: { prefs.isWidgetOn(.nowPlaying) }, set: { prefs.setWidget(.nowPlaying, on: $0) })) {
+                    Text("Now Playing widget on the desktop")
+                }
+                Hint("Click the mini player for the big glass player with artwork, scrubbing, volume and shuffle. ⌃⌥P plays or pauses from anywhere. The first time, macOS asks if GlassMac may control Music: click OK.")
+            }
+            SettingsCard("Siri glow") {
+                Toggle("Rainbow glow around the screen while Siri is listening", isOn: $prefs.siriGlow)
+                Button("Preview the glow") { SiriGlowController.shared.preview() }
+            }
         }
     }
 }

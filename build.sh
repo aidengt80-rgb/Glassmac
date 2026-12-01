@@ -24,6 +24,9 @@ cp Info.plist "$APP/Contents/Info.plist"
 pwd > "$APP/Contents/Resources/source-path.txt"
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 
+# A rebuilt app is "new" to macOS privacy settings: clear the old entry so the permission prompt appears cleanly.
+tccutil reset Accessibility com.glassmac.app >/dev/null 2>&1 || true
+
 # Quit the old copy first, otherwise "open" would just bring the old one forward.
 if pgrep -x GlassMac >/dev/null 2>&1; then
   pkill -x GlassMac || true
