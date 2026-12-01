@@ -108,6 +108,19 @@ struct SettingsView: View {
                 .buttonStyle(PlainButtonStyle())
             }
             Spacer()
+            Button(action: { NSApp.keyWindow?.close() }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "xmark.circle.fill")
+                    Text("Close Settings")
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(GlassBackground(radius: 10))
+            }
+            .buttonStyle(PlainButtonStyle())
+            .padding(.bottom, 6)
             Text("Version \(AppInfo.version)")
                 .font(.system(size: 10)).opacity(0.5)
                 .padding(.leading, 10)
@@ -523,6 +536,10 @@ struct WidgetOptions: View {
                 }
                 .menuButtonStyle(BorderlessButtonMenuButtonStyle())
                 .frame(width: 140)
+            }
+            SettingsCard("Vinyl widget") {
+                Toggle("Show play controls (turn off for a purely decorative record)", isOn: $prefs.vinylWidgetControls)
+                Hint("Tip: the record button on the Vinyl and Now Playing widgets starts Vinyl Mode.")
             }
             SettingsCard("Audio mixer") {
                 Hint("Controls your Mac's volume, mute, microphone level, and which speakers and mic to use, plus the volume of Music or Spotify. macOS doesn't let apps change other apps' volume one by one without installing a sound driver, so that part isn't included.")

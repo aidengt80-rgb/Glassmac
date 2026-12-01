@@ -371,6 +371,7 @@ struct NowPlayingWidget: View {
                             .font(.system(size: 10, weight: .medium)).opacity(0.5)
                         }
                         Spacer(minLength: 0)
+                        VinylModeButton()
                     }
                     Scrubber()
                     MediaButtons(size: 16).frame(maxWidth: .infinity)

@@ -161,139 +161,95 @@ final class RecordSpinner: ObservableObject {
 
 struct TurntableScene: View {
     @ObservedObject var media = MediaController.shared
-    @ObservedObject var vinyl = VinylMode.shared
+    @ObservedObject var textures = VinylTextures.shared
     var onExit: () -> Void
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                WoodBackdrop(colors: media.artworkColors)
-                TurntableView(size: TurntableScene.plinthSize(for: geo.size))
+                RoomBackdrop(colors: media.artworkColors)
+                TurntableView(size: TurntableScene.plinthSize(for: geo.size), onPowerOff: onExit)
                     .position(x: geo.size.width * 0.58, y: geo.size.height * 0.52)
                 SleeveCard()
                     .position(x: geo.size.width * 0.18, y: geo.size.height * 0.56)
-                GrainView().opacity(0.08)
-                exitButton
-                    .position(x: geo.size.width - 60, y: geo.size.height - 120)
+                GrainView().opacity(0.06)
             }
         }
         .colorScheme(.dark)
+        .onAppear { textures.prepare() }
     }
 
     static func plinthSize(for screen: CGSize) -> CGSize {
         let h: CGFloat = min(screen.height * 0.66, screen.width * 0.46)
         return CGSize(width: h * 1.32, height: h)
     }
-
-    private var exitButton: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "xmark")
-            Text("Leave Vinyl Mode")
-        }
-        .font(.system(size: 12, weight: .semibold))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .liquidGlass(radius: 16, shadow: 6)
-        .opacity(0.8)
-        .onTapGesture(perform: onExit)
-        .help("Or press ⌃⌥R")
-    }
 }
 
-/// A warm walnut room, lit by the album's colours.
-struct WoodBackdrop: View {
+/// A dim, lamp-lit room with dark walnut panelling, lit by the album's colours.
+struct RoomBackdrop: View {
     let colors: [Color]
+    @ObservedObject var textures = VinylTextures.shared
 
     var body: some View {
         let glow: Color = colors.first ?? Color(red: 0.9, green: 0.55, blue: 0.3)
         let glow2: Color = colors.count > 1 ? colors[1] : Color(red: 0.6, green: 0.3, blue: 0.2)
         return ZStack {
-            LinearGradient(gradient: Gradient(colors: [Color(red: 0.16, green: 0.09, blue: 0.05),
-                                                      Color(red: 0.30, green: 0.17, blue: 0.09),
-                                                      Color(red: 0.12, green: 0.07, blue: 0.04)]),
-                           startPoint: .top, endPoint: .bottom)
-            WoodGrain().opacity(0.16)
-            RadialGradient(gradient: Gradient(colors: [glow.opacity(0.45), Color.clear]),
-                           center: UnitPoint(x: 0.58, y: 0.45), startRadius: 10, endRadius: 700)
-                .animation(.easeInOut(duration: 1.5), value: colors.count)
-            RadialGradient(gradient: Gradient(colors: [glow2.opacity(0.25), Color.clear]),
-                           center: UnitPoint(x: 0.15, y: 0.8), startRadius: 10, endRadius: 500)
-            // Dark edges, like a lamp-lit room.
-            RadialGradient(gradient: Gradient(colors: [Color.clear, Color.black.opacity(0.65)]),
-                           center: .center, startRadius: 300, endRadius: 1100)
-        }
-    }
-}
-
-/// Long, wavy lines that read as wood grain.
-struct WoodGrain: View {
-    var body: some View {
-        GeometryReader { geo in
-            Path { p in
-                let w: CGFloat = geo.size.width
-                let h: CGFloat = geo.size.height
-                var y: CGFloat = 0
-                var i: Int = 0
-                while y < h {
-                    p.move(to: CGPoint(x: 0, y: y))
-                    let bend: CGFloat = CGFloat((i * 37) % 23) - 11
-                    p.addCurve(to: CGPoint(x: w, y: y + bend),
-                               control1: CGPoint(x: w * 0.33, y: y + bend * 1.6),
-                               control2: CGPoint(x: w * 0.66, y: y - bend))
-                    y += CGFloat(6 + (i * 13) % 9)
-                    i += 1
-                }
+            Color(red: 0.08, green: 0.05, blue: 0.03)
+            if let wood = textures.darkWood {
+                Image(nsImage: wood).resizable().interpolation(.high)
+                    .opacity(0.9)
+                    .transition(.opacity)
             }
-            .stroke(Color.black, lineWidth: 1)
+            RadialGradient(gradient: Gradient(colors: [glow.opacity(0.38), Color.clear]),
+                           center: UnitPoint(x: 0.58, y: 0.45), startRadius: 10, endRadius: 760)
+            RadialGradient(gradient: Gradient(colors: [glow2.opacity(0.22), Color.clear]),
+                           center: UnitPoint(x: 0.15, y: 0.8), startRadius: 10, endRadius: 520)
+            // Warm lamp from the top left.
+            RadialGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.78, blue: 0.5).opacity(0.14), Color.clear]),
+                           center: UnitPoint(x: 0.2, y: 0.0), startRadius: 0, endRadius: 900)
+            RadialGradient(gradient: Gradient(colors: [Color.clear, Color.black.opacity(0.7)]),
+                           center: .center, startRadius: 280, endRadius: 1100)
         }
+        .animation(.easeInOut(duration: 1.5), value: colors.count)
     }
 }
 
-/// The turntable: plinth, platter, record and tonearm.
+/// The turntable: walnut plinth, brushed platter, felt mat, record, tonearm and brass controls.
 struct TurntableView: View {
     let size: CGSize
+    var onPowerOff: () -> Void
     @ObservedObject var media = MediaController.shared
 
     var body: some View {
-        let r: CGFloat = size.height * 0.42          // record radius
+        let r: CGFloat = size.height * 0.42
         let center = CGPoint(x: size.width * 0.42, y: size.height * 0.5)
+        let pivot = CGPoint(x: center.x + r * 1.2, y: center.y - r * 0.9)
         return ZStack(alignment: .topLeading) {
-            plinth
-            // Platter rim (brushed metal).
-            Circle()
-                .fill(LinearGradient(gradient: Gradient(colors: [Color(white: 0.75), Color(white: 0.35), Color(white: 0.7)]),
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: r * 2.08, height: r * 2.08)
-                .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
+            Plinth(size: size)
+            PlatterView(radius: r)
                 .position(center)
             RecordView(radius: r)
                 .position(center)
-            // The arm's frame hangs below its pivot, so place the frame's middle under the pivot point.
+            Spindle(radius: r)
+                .position(center)
+            ArmRest(radius: r)
+                .position(x: pivot.x + r * 0.1, y: pivot.y + r * 0.9)
             Tonearm(radius: r, playing: media.isPlaying)
-                .position(x: center.x + r * 1.18, y: center.y - r * 0.92 + r * 0.76)
+                .position(pivot)
+            PowerKnob(onOff: onPowerOff)
+                .position(x: size.width * 0.075, y: size.height * 0.84)
+            SpeedButtons()
+                .position(x: size.width * 0.1, y: size.height * 0.1)
+            Text("GLASSMAC")
+                .font(.system(size: 11, weight: .bold, design: .serif))
+                .kerning(4)
+                .foregroundColor(Color(red: 0.95, green: 0.82, blue: 0.55).opacity(0.85))
+                .shadow(color: Color.black.opacity(0.6), radius: 0.5, x: 0, y: 1)
+                .position(x: size.width * 0.1, y: size.height * 0.16)
             controls
-                .position(x: size.width * 0.86, y: size.height * 0.82)
-            Text("GLASSMAC · 33⅓")
-                .font(.system(size: 10, weight: .bold, design: .serif))
-                .kerning(3)
-                .foregroundColor(Color(red: 0.92, green: 0.78, blue: 0.5).opacity(0.8))
-                .position(x: size.width * 0.15, y: size.height * 0.92)
+                .position(x: size.width * 0.86, y: size.height * 0.84)
         }
         .frame(width: size.width, height: size.height)
-    }
-
-    private var plinth: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        return ZStack {
-            shape.fill(LinearGradient(gradient: Gradient(colors: [Color(red: 0.42, green: 0.25, blue: 0.13),
-                                                                 Color(red: 0.30, green: 0.17, blue: 0.08)]),
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-            WoodGrain().opacity(0.22).clipShape(shape)
-            shape.strokeBorder(LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.35), Color.black.opacity(0.4)]),
-                                              startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
-        }
-        .frame(width: size.width, height: size.height)
-        .shadow(color: Color.black.opacity(0.55), radius: 40, x: 0, y: 26)
     }
 
     /// Brass knobs: previous, play/pause, next.
@@ -306,33 +262,111 @@ struct TurntableView: View {
     }
 }
 
-struct BrassKnob: View {
-    let symbol: String
-    var big: Bool = false
-    let action: () -> Void
-    @State private var pressed = false
+/// Walnut plinth with a bevelled, oiled edge, a recessed top panel and little feet.
+struct Plinth: View {
+    let size: CGSize
+    @ObservedObject var textures = VinylTextures.shared
 
     var body: some View {
-        let d: CGFloat = big ? 54 : 40
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let edgeLight = LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.45), Color.white.opacity(0.05), Color.black.opacity(0.5)]),
+                                       startPoint: .top, endPoint: .bottom)
         return ZStack {
-            Circle()
-                .fill(LinearGradient(gradient: Gradient(colors: [Color(red: 0.98, green: 0.85, blue: 0.55),
-                                                                Color(red: 0.70, green: 0.50, blue: 0.22)]),
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 1)
-            Image(systemName: symbol)
-                .font(.system(size: big ? 18 : 13, weight: .bold))
-                .foregroundColor(Color(red: 0.25, green: 0.15, blue: 0.05))
+            shape.fill(Color(red: 0.30, green: 0.17, blue: 0.08))
+            if let wood = textures.wood {
+                Image(nsImage: wood).resizable().interpolation(.high)
+                    .clipShape(shape)
+                    .transition(.opacity)
+            }
+            // Oiled finish: a soft highlight along the top and shade at the bottom.
+            shape.fill(LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.25)]),
+                                      startPoint: .top, endPoint: .bottom))
+            // Bevelled edge.
+            shape.strokeBorder(edgeLight, lineWidth: 2)
+            shape.inset(by: 6).strokeBorder(Color.black.opacity(0.25), lineWidth: 1)
+        }
+        .frame(width: size.width, height: size.height)
+        .background(feet)
+        .shadow(color: Color.black.opacity(0.35), radius: 6, x: 0, y: 4)
+        .shadow(color: Color.black.opacity(0.55), radius: 45, x: 0, y: 30)
+    }
+
+    private var feet: some View {
+        ZStack {
+            ForEach(0..<4) { i in
+                PlinthFoot(index: i, size: size)
+            }
+        }
+    }
+}
+
+struct PlinthFoot: View {
+    let index: Int
+    let size: CGSize
+
+    var body: some View {
+        let d: CGFloat = size.height * 0.09
+        let sx: CGFloat = index % 2 == 0 ? -1 : 1
+        let sy: CGFloat = index < 2 ? -1 : 1
+        let x: CGFloat = sx * size.width * 0.4
+        let y: CGFloat = sy * size.height * 0.5 + d * 0.2
+        return Ellipse()
+            .fill(Color.black.opacity(0.7))
+            .frame(width: d * 1.3, height: d * 0.5)
+            .offset(x: x, y: y)
+    }
+}
+
+/// Brushed aluminium platter with strobe dots on its rim and a felt mat on top.
+struct PlatterView: View {
+    let radius: CGFloat
+    @ObservedObject var spinner = VinylMode.shared.spinner
+    @ObservedObject var textures = VinylTextures.shared
+
+    var body: some View {
+        let d: CGFloat = radius * 2.12
+        let brushed = AngularGradient(gradient: Gradient(colors: [Color(white: 0.78), Color(white: 0.52), Color(white: 0.86), Color(white: 0.48),
+                                                                 Color(white: 0.80), Color(white: 0.55), Color(white: 0.78)]),
+                                      center: .center)
+        return ZStack {
+            Circle().fill(brushed)
+            // Strobe dots, which seem to stand still at exactly the right speed.
+            ForEach(0..<90) { i in
+                StrobeDot(index: i, radius: radius)
+            }
+            Circle().strokeBorder(Color.black.opacity(0.35), lineWidth: 1)
+            Circle().inset(by: radius * 0.045).strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8)
+            // Felt mat peeking out around the record.
+            felt
+                .frame(width: radius * 2.04, height: radius * 2.04)
+                .clipShape(Circle())
         }
         .frame(width: d, height: d)
-        .shadow(color: Color.black.opacity(0.45), radius: 6, x: 0, y: 4)
-        .scaleEffect(pressed ? 0.9 : 1)
-        .animation(.spring(response: 0.2, dampingFraction: 0.5), value: pressed)
-        .onTapGesture {
-            pressed = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { pressed = false }
-            action()
+        .drawingGroup()
+        .rotationEffect(.degrees(spinner.angle))
+        .shadow(color: Color.black.opacity(0.55), radius: 14, x: 0, y: 10)
+    }
+
+    @ViewBuilder private var felt: some View {
+        if let f = textures.felt {
+            Image(nsImage: f).resizable(resizingMode: .tile)
+        } else {
+            Color(white: 0.1)
         }
+    }
+}
+
+struct StrobeDot: View {
+    let index: Int
+    let radius: CGFloat
+
+    var body: some View {
+        let size: CGFloat = radius * 0.016
+        return Rectangle()
+            .fill(Color.black.opacity(0.45))
+            .frame(width: size, height: size * 1.8)
+            .offset(y: -radius * 1.035)
+            .rotationEffect(.degrees(Double(index) * 4))
     }
 }
 
@@ -341,51 +375,49 @@ struct RecordView: View {
     let radius: CGFloat
     @ObservedObject var spinner = VinylMode.shared.spinner
     @ObservedObject var media = MediaController.shared
+    @ObservedObject var textures = VinylTextures.shared
     @State private var lastDragAngle: Double?
     @State private var scrubbed: Double = 0
 
     var body: some View {
         disc
             .rotationEffect(.degrees(spinner.angle))
-            .overlay(shine)
+            .overlay(sheen)
             .frame(width: radius * 2, height: radius * 2)
             .contentShape(Circle())
             .gesture(scrub)
     }
 
     private var disc: some View {
-        let label: CGFloat = radius * 0.72
-        let grooves: [CGFloat] = RecordView.grooveSizes(radius)
+        let label: CGFloat = radius * 0.68
         return ZStack {
-            Circle().fill(Color(white: 0.06))
-            ForEach(grooves, id: \.self) { d in
-                Circle().stroke(Color.white.opacity(0.05), lineWidth: 0.8).frame(width: d, height: d)
+            Circle().fill(Color(white: 0.05))
+            if let rec = textures.record {
+                Image(nsImage: rec).resizable().interpolation(.high)
             }
             artwork
                 .frame(width: label, height: label)
                 .clipShape(Circle())
-            Circle().fill(Color.black).frame(width: radius * 0.05, height: radius * 0.05)
+                .overlay(Circle().strokeBorder(Color.black.opacity(0.35), lineWidth: 1.5))
+                // Paper label with a slight gloss.
+                .overlay(Circle().fill(LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.14), Color.clear, Color.black.opacity(0.12)]),
+                                                      startPoint: .topLeading, endPoint: .bottomTrailing)))
+            Circle().stroke(Color.white.opacity(0.06), lineWidth: 1).frame(width: label * 1.08, height: label * 1.08)
         }
         .frame(width: radius * 2, height: radius * 2)
         .drawingGroup()
     }
 
-    static func grooveSizes(_ radius: CGFloat) -> [CGFloat] {
-        var list: [CGFloat] = []
-        var d: CGFloat = radius * 1.96
-        while d > radius * 0.8 {
-            list.append(d)
-            d -= radius * 0.035
-        }
-        return list
-    }
-
-    /// Light catching the grooves. It stays still while the record turns.
-    private var shine: some View {
-        Circle()
-            .fill(AngularGradient(gradient: Gradient(colors: [Color.clear, Color.white.opacity(0.16), Color.clear,
-                                                             Color.clear, Color.white.opacity(0.10), Color.clear]),
-                                  center: .center))
+    /// The bow-tie shine light makes across grooves. It stays still while the record turns.
+    private var sheen: some View {
+        let ring = Circle().strokeBorder(Color.white, lineWidth: radius * 0.6)
+        let bow = AngularGradient(gradient: Gradient(colors: [Color.clear, Color.white.opacity(0.20), Color.clear, Color.clear,
+                                                             Color.clear, Color.white.opacity(0.13), Color.clear, Color.clear]),
+                                  center: .center, angle: .degrees(-30))
+        return Circle()
+            .fill(bow)
+            .mask(ring.blur(radius: 6))
+            .blendMode(.screen)
             .allowsHitTesting(false)
     }
 
@@ -430,35 +462,262 @@ struct RecordView: View {
     }
 }
 
-/// Swings onto the record when music plays and lifts back to its rest when it stops.
+/// Polished steel spindle in the middle of the record.
+struct Spindle: View {
+    let radius: CGFloat
+
+    var body: some View {
+        let d: CGFloat = radius * 0.06
+        return ZStack {
+            Circle().fill(RadialGradient(gradient: Gradient(colors: [Color.white, Color(white: 0.6), Color(white: 0.25)]),
+                                         center: UnitPoint(x: 0.35, y: 0.35), startRadius: 0, endRadius: d * 0.7))
+            Circle().strokeBorder(Color.black.opacity(0.5), lineWidth: 0.6)
+        }
+        .frame(width: d, height: d)
+        .shadow(color: Color.black.opacity(0.6), radius: 2, x: 1, y: 2)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The little post with a clip that the tonearm rests on.
+struct ArmRest: View {
+    let radius: CGFloat
+
+    var body: some View {
+        let d: CGFloat = radius * 0.09
+        return ZStack {
+            Circle().fill(Color(white: 0.12))
+            Circle().fill(RadialGradient(gradient: Gradient(colors: [Color(white: 0.7), Color(white: 0.3)]),
+                                         center: UnitPoint(x: 0.35, y: 0.35), startRadius: 0, endRadius: d * 0.5))
+                .frame(width: d * 0.6, height: d * 0.6)
+        }
+        .frame(width: d, height: d)
+        .shadow(color: Color.black.opacity(0.6), radius: 3, x: 1, y: 3)
+    }
+}
+
+/// The tonearm: counterweight, gimbal pivot, a long polished tube, the angled headshell with a
+/// finger lift, and the cartridge. Swings onto the record when music plays and lifts back when it stops.
 struct Tonearm: View {
     let radius: CGFloat
     let playing: Bool
 
     var body: some View {
-        let length: CGFloat = radius * 1.32
-        let brass = LinearGradient(gradient: Gradient(colors: [Color(red: 0.98, green: 0.86, blue: 0.58),
-                                                              Color(red: 0.62, green: 0.45, blue: 0.2)]),
-                                   startPoint: .leading, endPoint: .trailing)
-        let angle: Double = playing ? 24 : 2
-        return ZStack(alignment: .top) {
-            // Arm, swinging from the pivot at the top.
-            VStack(spacing: 0) {
-                Capsule().fill(brass).frame(width: radius * 0.035, height: length)
-                RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.15))
-                    .frame(width: radius * 0.09, height: radius * 0.13)
-                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(brass, lineWidth: 1))
-            }
-            .rotationEffect(.degrees(angle), anchor: .top)
-            .shadow(color: Color.black.opacity(0.5), radius: playing ? 4 : 9, x: 0, y: playing ? 3 : 10)
-            .animation(.spring(response: 1.1, dampingFraction: 0.82), value: playing)
-            // Pivot.
-            Circle().fill(brass).frame(width: radius * 0.16, height: radius * 0.16)
-                .overlay(Circle().fill(Color(white: 0.2)).frame(width: radius * 0.06, height: radius * 0.06))
-                .offset(y: -radius * 0.08)
-                .shadow(color: Color.black.opacity(0.5), radius: 6, x: 0, y: 4)
+        let length: CGFloat = radius * 1.34
+        let box: CGFloat = (length + radius * 0.5) * 2
+        let angle: Double = playing ? 25 : 1
+        return ZStack {
+            arm(length: length)
+                .rotationEffect(.degrees(angle))
+                // Lifted arm casts a longer, softer shadow.
+                .shadow(color: Color.black.opacity(0.55), radius: playing ? 3 : 10, x: playing ? 2 : 6, y: playing ? 3 : 12)
+                .animation(.spring(response: 1.2, dampingFraction: 0.85), value: playing)
+            pivotBase
         }
-        .frame(width: radius * 0.2, height: length + radius * 0.2, alignment: .top)
+        .frame(width: box, height: box)
+    }
+
+    /// Everything that swings, drawn hanging straight down from the middle (the pivot).
+    private func arm(length: CGFloat) -> some View {
+        let steel = LinearGradient(gradient: Gradient(colors: [Color(white: 0.45), Color(white: 0.95), Color(white: 0.6), Color(white: 0.35)]),
+                                   startPoint: .leading, endPoint: .trailing)
+        let tube: CGFloat = radius * 0.032
+        return ZStack {
+            // Tube.
+            Capsule().fill(steel)
+                .frame(width: tube, height: length)
+                .offset(y: length / 2)
+            // Counterweight, behind the pivot.
+            Counterweight(radius: radius)
+                .offset(y: -radius * 0.22)
+            // Headshell and cartridge, angled in towards the grooves.
+            Headshell(radius: radius)
+                .rotationEffect(.degrees(22), anchor: .top)
+                .offset(y: length + radius * 0.1)
+        }
+    }
+
+    private var pivotBase: some View {
+        let d: CGFloat = radius * 0.2
+        let brass = RadialGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.9, blue: 0.65), Color(red: 0.72, green: 0.52, blue: 0.24),
+                                                              Color(red: 0.42, green: 0.28, blue: 0.1)]),
+                                   center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: d * 0.6)
+        return ZStack {
+            Circle().fill(Color.black.opacity(0.5)).frame(width: d * 1.25, height: d * 1.25).blur(radius: 3)
+            Circle().fill(brass)
+            Circle().strokeBorder(Color.black.opacity(0.35), lineWidth: 1)
+            Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8).padding(d * 0.18)
+            Circle().fill(Color(white: 0.15)).frame(width: d * 0.32, height: d * 0.32)
+            Circle().fill(Color.white.opacity(0.5)).frame(width: d * 0.08, height: d * 0.08).offset(x: -d * 0.05, y: -d * 0.05)
+        }
+        .frame(width: d, height: d)
+    }
+}
+
+struct Counterweight: View {
+    let radius: CGFloat
+
+    var body: some View {
+        let w: CGFloat = radius * 0.15
+        let h: CGFloat = radius * 0.17
+        let metal = LinearGradient(gradient: Gradient(colors: [Color(white: 0.25), Color(white: 0.75), Color(white: 0.45), Color(white: 0.2)]),
+                                   startPoint: .leading, endPoint: .trailing)
+        return ZStack {
+            RoundedRectangle(cornerRadius: w * 0.18).fill(metal)
+            // Knurled rings.
+            VStack(spacing: h * 0.12) {
+                ForEach(0..<4) { _ in
+                    Rectangle().fill(Color.black.opacity(0.35)).frame(height: 1)
+                }
+            }
+            .padding(.vertical, h * 0.2)
+        }
+        .frame(width: w, height: h)
+    }
+}
+
+struct Headshell: View {
+    let radius: CGFloat
+
+    var body: some View {
+        let w: CGFloat = radius * 0.1
+        let h: CGFloat = radius * 0.2
+        let alu = LinearGradient(gradient: Gradient(colors: [Color(white: 0.55), Color(white: 0.92), Color(white: 0.6)]),
+                                 startPoint: .leading, endPoint: .trailing)
+        return ZStack(alignment: .top) {
+            // Shell.
+            RoundedRectangle(cornerRadius: w * 0.2).fill(alu)
+                .frame(width: w, height: h)
+                .overlay(RoundedRectangle(cornerRadius: w * 0.2).strokeBorder(Color.black.opacity(0.3), lineWidth: 0.6))
+            // Finger lift sticking out to the side.
+            Capsule().fill(alu)
+                .frame(width: w * 0.9, height: w * 0.16)
+                .offset(x: w * 0.75, y: h * 0.3)
+            // Cartridge: black body with a red stripe and the stylus at the tip.
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 2).fill(Color(white: 0.08))
+                Rectangle().fill(Color(red: 0.8, green: 0.15, blue: 0.15)).frame(height: h * 0.06).offset(y: -h * 0.2)
+            }
+            .frame(width: w * 0.72, height: h * 0.52)
+            .offset(y: h * 0.42)
+            // Screws.
+            HStack(spacing: w * 0.35) {
+                Circle().fill(Color(white: 0.3)).frame(width: w * 0.12, height: w * 0.12)
+                Circle().fill(Color(white: 0.3)).frame(width: w * 0.12, height: w * 0.12)
+            }
+            .offset(y: h * 0.18)
+        }
+        .frame(width: w, height: h, alignment: .top)
+    }
+}
+
+/// A knurled brass power knob. Turn it off to leave Vinyl Mode.
+struct PowerKnob: View {
+    var onOff: () -> Void
+    @ObservedObject var media = MediaController.shared
+    @State private var turned = false
+
+    var body: some View {
+        let d: CGFloat = 46
+        let brass = RadialGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.9, blue: 0.65), Color(red: 0.75, green: 0.55, blue: 0.26),
+                                                              Color(red: 0.45, green: 0.3, blue: 0.12)]),
+                                   center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 34)
+        return VStack(spacing: 6) {
+            ZStack {
+                Circle().fill(brass)
+                ForEach(0..<36) { i in
+                    KnurlTick(index: i, diameter: d)
+                }
+                Circle().fill(brass).padding(7)
+                Capsule().fill(Color(red: 0.25, green: 0.15, blue: 0.05)).frame(width: 3, height: 12).offset(y: -9)
+            }
+            .frame(width: d, height: d)
+            .rotationEffect(.degrees(turned ? -100 : 0))
+            .animation(.spring(response: 0.35, dampingFraction: 0.6), value: turned)
+            .shadow(color: Color.black.opacity(0.5), radius: 5, x: 0, y: 4)
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(Color(red: 1, green: 0.55, blue: 0.15))
+                    .frame(width: 6, height: 6)
+                    .shadow(color: Color.orange.opacity(media.isPlaying ? 0.9 : 0), radius: 4)
+                    .opacity(turned ? 0.2 : 1)
+                Text("POWER").font(.system(size: 9, weight: .bold, design: .serif)).kerning(2)
+            }
+            .foregroundColor(Color(red: 0.95, green: 0.82, blue: 0.55))
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            turned = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { onOff() }
+        }
+        .help("Leave Vinyl Mode (⌃⌥R)")
+    }
+}
+
+struct KnurlTick: View {
+    let index: Int
+    let diameter: CGFloat
+
+    var body: some View {
+        Rectangle().fill(Color.black.opacity(0.22))
+            .frame(width: 1, height: 4)
+            .offset(y: -diameter / 2 + 3)
+            .rotationEffect(.degrees(Double(index) * 10))
+    }
+}
+
+/// 33 / 45 speed buttons (just for the feel; your music plays at its own speed).
+struct SpeedButtons: View {
+    @State private var fast = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            speed("33", on: !fast) { fast = false }
+            speed("45", on: fast) { fast = true }
+        }
+    }
+
+    private func speed(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
+        let fill: Color = on ? Color(red: 0.95, green: 0.8, blue: 0.5) : Color(red: 0.35, green: 0.22, blue: 0.1)
+        let text: Color = on ? Color(red: 0.25, green: 0.15, blue: 0.05) : Color(red: 0.9, green: 0.75, blue: 0.5)
+        return Text(label)
+            .font(.system(size: 10, weight: .bold, design: .serif))
+            .foregroundColor(text)
+            .frame(width: 30, height: 18)
+            .background(RoundedRectangle(cornerRadius: 4).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.black.opacity(0.3), lineWidth: 0.8))
+            .shadow(color: Color.black.opacity(on ? 0.2 : 0.5), radius: on ? 1 : 3, x: 0, y: on ? 1 : 2)
+            .onTapGesture(perform: action)
+    }
+}
+
+struct BrassKnob: View {
+    let symbol: String
+    var big: Bool = false
+    let action: () -> Void
+    @State private var pressed = false
+
+    var body: some View {
+        let d: CGFloat = big ? 54 : 40
+        return ZStack {
+            Circle()
+                .fill(LinearGradient(gradient: Gradient(colors: [Color(red: 0.98, green: 0.85, blue: 0.55),
+                                                                Color(red: 0.70, green: 0.50, blue: 0.22)]),
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 1)
+            Image(systemName: symbol)
+                .font(.system(size: big ? 18 : 13, weight: .bold))
+                .foregroundColor(Color(red: 0.25, green: 0.15, blue: 0.05))
+        }
+        .frame(width: d, height: d)
+        .shadow(color: Color.black.opacity(0.45), radius: 6, x: 0, y: 4)
+        .scaleEffect(pressed ? 0.9 : 1)
+        .animation(.spring(response: 0.2, dampingFraction: 0.5), value: pressed)
+        .onTapGesture {
+            pressed = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { pressed = false }
+            action()
+        }
     }
 }
 

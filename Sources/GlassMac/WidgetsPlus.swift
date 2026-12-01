@@ -396,7 +396,28 @@ struct MixerSlider: View {
 
 // MARK: - Vinyl (album art on a spinning record)
 
+/// A small record button that starts (or leaves) Vinyl Mode right from a widget.
+struct VinylModeButton: View {
+    @ObservedObject var vinyl = VinylMode.shared
+    @State private var hovering = false
+
+    var body: some View {
+        Image(systemName: "opticaldisc")
+            .font(.system(size: 13, weight: .semibold))
+            .frame(width: 26, height: 26)
+            .background(GlassBackground(radius: 13))
+            .foregroundColor(vinyl.isOn ? Color(red: 0.95, green: 0.7, blue: 0.35) : .primary)
+            .scaleEffect(hovering ? 1.1 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
+            .contentShape(Circle())
+            .onHover { hovering = $0 }
+            .onTapGesture { vinyl.toggle() }
+            .help(vinyl.isOn ? "Leave Vinyl Mode" : "Vinyl Mode: turn your Mac into a record player (⌃⌥R)")
+    }
+}
+
 struct VinylWidget: View {
+    @ObservedObject var prefs = Prefs.shared
     @ObservedObject var media = MediaController.shared
     @State private var angle: Double = 0
     private let tick = Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
@@ -405,15 +426,28 @@ struct VinylWidget: View {
         HStack(spacing: 14) {
             record
             VStack(alignment: .leading, spacing: 4) {
-                Text(media.hasTrack ? media.title : "Nothing playing")
-                    .font(.system(size: 14, weight: .bold)).lineLimit(2)
+                HStack(alignment: .top) {
+                    Text(media.hasTrack ? media.title : "Nothing playing")
+                        .font(.system(size: 14, weight: .bold)).lineLimit(2)
+                    Spacer(minLength: 4)
+                    VinylModeButton()
+                }
                 Text(media.hasTrack ? media.artist : "Play something in Music or Spotify")
                     .font(.system(size: 12)).opacity(0.7).lineLimit(2)
                 Spacer(minLength: 0)
-                MediaButtons()
+                if prefs.vinylWidgetControls {
+                    MediaButtons()
+                        .transition(.opacity)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contextMenu {
+            Button(prefs.vinylWidgetControls ? "Hide play controls (just for looks)" : "Show play controls") {
+                withAnimation(.easeInOut(duration: 0.25)) { prefs.vinylWidgetControls.toggle() }
+            }
+            Button(VinylMode.shared.isOn ? "Leave Vinyl Mode" : "Start Vinyl Mode") { VinylMode.shared.toggle() }
+        }
         .onReceive(tick) { _ in
             if media.isPlaying { angle = (angle + 2.0).truncatingRemainder(dividingBy: 360) }
         }

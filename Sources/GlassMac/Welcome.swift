@@ -143,8 +143,9 @@ enum GlassWindow {
         // A glass ✕ in the top-right corner too, in case the coloured buttons are hard to reach.
         let closeable = ZStack(alignment: .topTrailing) {
             content
-            GlassCloseButton { [weak w] in w?.performClose(nil) }
-                .padding(14)
+            GlassCloseButton { [weak w] in w?.close() }
+                .padding(.top, 38)      // below the title-bar strip, where clicks always land
+                .padding(.trailing, 16)
         }
         w.contentView = NSHostingView(rootView: closeable)
         w.setContentSize(size)
@@ -152,6 +153,9 @@ enum GlassWindow {
             w.standardWindowButton(kind)?.isHidden = false
             w.standardWindowButton(kind)?.isEnabled = true
         }
+        // Sit above GlassMac's own top bar, dock and widgets, so nothing of ours can cover it.
+        w.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         w.center()
         GlassWindow.installKeys()
         return w
@@ -170,7 +174,7 @@ enum GlassWindow {
             // Esc only when you aren't typing in a text field.
             let typing: Bool = w.firstResponder is NSTextView
             if (cmd && isW) || (isEsc && !typing) {
-                w.performClose(nil)
+                w.close()
                 return nil
             }
             return event

@@ -116,6 +116,7 @@ final class Prefs: ObservableObject {
     @Published var vinylWalnutTheme: Bool { didSet { d.set(vinylWalnutTheme, forKey: "vinylWalnutTheme") } }
     @Published var vinylIdleMinutes: Double { didSet { d.set(vinylIdleMinutes, forKey: "vinylIdleMinutes") } }
     @Published var vinylIdleScreen: Bool { didSet { d.set(vinylIdleScreen, forKey: "vinylIdleScreen") } }
+    @Published var vinylWidgetControls: Bool { didSet { d.set(vinylWidgetControls, forKey: "vinylWidgetControls") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -217,7 +218,8 @@ final class Prefs: ObservableObject {
             "vinylRoomGlow": true,
             "vinylWalnutTheme": true,
             "vinylIdleMinutes": 3.0,
-            "vinylIdleScreen": true
+            "vinylIdleScreen": true,
+            "vinylWidgetControls": true
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -294,6 +296,7 @@ final class Prefs: ObservableObject {
         vinylWalnutTheme = d.bool(forKey: "vinylWalnutTheme")
         vinylIdleMinutes = d.double(forKey: "vinylIdleMinutes")
         vinylIdleScreen = d.bool(forKey: "vinylIdleScreen")
+        vinylWidgetControls = d.bool(forKey: "vinylWidgetControls")
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

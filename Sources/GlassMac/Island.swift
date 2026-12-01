@@ -166,8 +166,7 @@ struct IslandView: View {
         let width: CGFloat = open ? 400 : IslandView.idleSize.width
         let height: CGFloat = open ? 64 : IslandView.idleSize.height
         let style: String = prefs.islandStyle
-        let rim: CGFloat = style == "glass" ? 0 : 0.6
-        let shadow: Color = Color.black.opacity(open ? 0.35 : 0.15)
+        let shadow: Color = Color.black.opacity(open ? 0.3 : 0)
         let shape = Capsule(style: .continuous)
         let colors: [Color] = prefs.tintColors
         return ZStack {
@@ -177,9 +176,9 @@ struct IslandView: View {
                 shape.fill(LinearGradient(gradient: Gradient(colors: colors), startPoint: .leading, endPoint: .trailing))
                 shape.fill(Color.black.opacity(0.3))
             } else {
-                shape.fill(Color.black.opacity(0.92))
+                // Solid black, like the real thing: no rim, no see-through.
+                shape.fill(Color.black)
             }
-            shape.strokeBorder(GlassBackground.rimGradient, lineWidth: rim)
         }
         .frame(width: width, height: height)
         .clipShape(shape)

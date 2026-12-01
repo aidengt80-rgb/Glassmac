@@ -8,7 +8,7 @@ struct VersionNote: Identifiable {
 
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "4.3.2"
+    static let fallbackVersion = "4.4"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion
@@ -16,6 +16,7 @@ enum AppInfo {
 
     /// Version history shown in Help (newest first).
     static let history: [VersionNote] = [
+        VersionNote(version: "4.4", notes: "Vinyl Mode in high detail: figured walnut, real grooves with sheen and dust, brushed platter with strobe dots, felt mat, a full tonearm and a brass power knob; Vinyl Mode buttons on the music widgets; decorative Vinyl widget option; solid-black island; Settings always closes"),
         VersionNote(version: "4.3.2", notes: "Settings closes with a glass ✕, ⌘W or Esc; widgets stay clear of the top bar and island"),
         VersionNote(version: "4.3.1", notes: "Siri glow notices the small Siri orb in the top-right corner, and Teach GlassMac learns Siri by its window size too"),
         VersionNote(version: "4.3", notes: "Vinyl Mode (⌃⌥R): your desktop becomes a turntable with a spinning record, a tonearm that drops on play, drag-to-scrub, warm lamp light, film grain, crackle, walnut and brass glass and a full-screen listening view when you are away"),
