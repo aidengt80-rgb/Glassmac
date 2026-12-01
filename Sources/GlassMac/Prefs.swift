@@ -98,6 +98,16 @@ final class Prefs: ObservableObject {
     @Published var siriBrightness: Double { didSet { d.set(siriBrightness, forKey: "siriBrightness") } }
     @Published var cleanUpKeep: [String] { didSet { d.set(cleanUpKeep, forKey: "cleanUpKeep") } }
     @Published var siriLearnedOwners: [String] { didSet { d.set(siriLearnedOwners, forKey: "siriLearnedOwners") } }
+    // 4.2
+    @Published var widgetSize: String { didSet { d.set(widgetSize, forKey: "widgetSize") } }
+    @Published var widgetStyle: String { didSet { d.set(widgetStyle, forKey: "widgetStyle") } }
+    @Published var newsSource: String { didSet { d.set(newsSource, forKey: "newsSource") } }
+    @Published var countdownTitle: String { didSet { d.set(countdownTitle, forKey: "countdownTitle") } }
+    @Published var countdownDate: Double { didSet { d.set(countdownDate, forKey: "countdownDate") } }
+    @Published var focusMinutes: Int { didSet { d.set(focusMinutes, forKey: "focusMinutes") } }
+    @Published var focusBreakMinutes: Int { didSet { d.set(focusBreakMinutes, forKey: "focusBreakMinutes") } }
+    @Published var touchBarButton: Bool { didSet { d.set(touchBarButton, forKey: "touchBarButton") } }
+    @Published var worldClocks: [String] { didSet { d.set(worldClocks, forKey: "worldClocks") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -184,7 +194,16 @@ final class Prefs: ObservableObject {
             "siriSpeed": 1.0,
             "siriBrightness": 1.0,
             "cleanUpKeep": [String](),
-            "siriLearnedOwners": [String]()
+            "siriLearnedOwners": [String](),
+            "widgetSize": "regular",
+            "widgetStyle": "glass",
+            "newsSource": "bbc",
+            "countdownTitle": "Summer holidays",
+            "countdownDate": Date().addingTimeInterval(30 * 86400).timeIntervalSince1970,
+            "focusMinutes": 25,
+            "focusBreakMinutes": 5,
+            "touchBarButton": true,
+            "worldClocks": ["America/New_York", "Europe/London", "Asia/Tokyo"]
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -246,6 +265,15 @@ final class Prefs: ObservableObject {
         siriBrightness = d.double(forKey: "siriBrightness")
         cleanUpKeep = d.stringArray(forKey: "cleanUpKeep") ?? []
         siriLearnedOwners = d.stringArray(forKey: "siriLearnedOwners") ?? []
+        widgetSize = d.string(forKey: "widgetSize") ?? "regular"
+        widgetStyle = d.string(forKey: "widgetStyle") ?? "glass"
+        newsSource = d.string(forKey: "newsSource") ?? "bbc"
+        countdownTitle = d.string(forKey: "countdownTitle") ?? "Summer holidays"
+        countdownDate = d.double(forKey: "countdownDate")
+        focusMinutes = d.integer(forKey: "focusMinutes")
+        focusBreakMinutes = d.integer(forKey: "focusBreakMinutes")
+        touchBarButton = d.bool(forKey: "touchBarButton")
+        worldClocks = d.stringArray(forKey: "worldClocks") ?? []
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

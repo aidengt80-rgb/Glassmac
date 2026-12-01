@@ -88,6 +88,7 @@ final class KeepAwake: ObservableObject {
 final class NetworkSpeed: ObservableObject {
     static let shared = NetworkSpeed()
     @Published var down: Double = 0   // bytes per second
+    @Published var downHistory: [Double] = []   // last minute, for the Network widget
     @Published var up: Double = 0
     private var last: (inB: UInt64, outB: UInt64, at: Date)?
     private var timer: Timer?
@@ -102,6 +103,8 @@ final class NetworkSpeed: ObservableObject {
             let dt = Date().timeIntervalSince(l.at)
             if dt > 0, now.inB >= l.inB, now.outB >= l.outB {
                 down = Double(now.inB - l.inB) / dt
+                downHistory.append(down)
+                if downHistory.count > 30 { downHistory.removeFirst() }
                 up = Double(now.outB - l.outB) / dt
             }
         }

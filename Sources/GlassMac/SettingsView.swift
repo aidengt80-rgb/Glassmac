@@ -402,6 +402,70 @@ struct WidgetsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Hint("Widgets sit on your desktop behind your windows. Drag them anywhere by their glass.")
+            SettingsCard("Presets: one click, a whole new desk") {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(WidgetPreset.all) { preset in
+                        PresetTile(preset: preset)
+                    }
+                }
+            }
+            SettingsCard("Look") {
+                Picker("Size", selection: $prefs.widgetSize) {
+                    Text("Small").tag("small")
+                    Text("Normal").tag("regular")
+                    Text("Big").tag("large")
+                }
+                .pickerStyle(SegmentedPickerStyle())
+                .frame(width: 330)
+                Picker("Style", selection: $prefs.widgetStyle) {
+                    Text("Glass").tag("glass")
+                    Text("Tinted").tag("tinted")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(SegmentedPickerStyle())
+                .frame(width: 330)
+            }
+            SettingsCard("All widgets") {
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(WidgetKind.allCases) { kind in
+                        WidgetToggleTile(kind: kind)
+                    }
+                }
+            }
+            WidgetOptions()
+            Button("Put widgets back in their starting spots") {
+                NotificationCenter.default.post(name: .glassMacResetWidgets, object: nil)
+            }
+        }
+    }
+}
+
+struct PresetTile: View {
+    let preset: WidgetPreset
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(preset.emoji).font(.system(size: 22))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(preset.name).font(.system(size: 13, weight: .semibold))
+                Text(preset.blurb).font(.system(size: 10)).opacity(0.65).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(GlassBackground(radius: 14))
+        .contentShape(Rectangle())
+        .modifier(GlassPress())
+        .onTapGesture { preset.apply() }
+    }
+}
+
+/// Settings for the widgets that need a little information.
+struct WidgetOptions: View {
+    @ObservedObject var prefs = Prefs.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsCard("Weather") {
                 HStack {
                     Text("Your city").font(.system(size: 13))
@@ -413,15 +477,62 @@ struct WidgetsPage: View {
                 Toggle("Show the weather in the top bar", isOn: $prefs.showTopBarWeather)
                 Hint("Free weather from Open-Meteo. Only the city name is sent, nothing else.")
             }
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(WidgetKind.allCases) { kind in
-                    WidgetToggleTile(kind: kind)
+            SettingsCard("News") {
+                Picker("Headlines from", selection: $prefs.newsSource) {
+                    Text("BBC News").tag("bbc")
+                    Text("BBC Technology").tag("bbctech")
+                    Text("NPR").tag("npr")
+                    Text("The Verge").tag("verge")
+                    Text("Hacker News").tag("hn")
+                    Text("9to5Mac").tag("9to5mac")
                 }
+                .frame(width: 300)
+                Hint("Free public news feeds. Click a headline to read it in your browser.")
             }
-            Button("Put widgets back in their starting spots") {
-                NotificationCenter.default.post(name: .glassMacResetWidgets, object: nil)
+            SettingsCard("Countdown") {
+                HStack {
+                    Text("Counting down to").font(.system(size: 13))
+                    TextField("e.g. Exams", text: $prefs.countdownTitle)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .frame(width: 180)
+                }
+                DatePicker("Date", selection: countdownBinding, displayedComponents: .date)
+                    .frame(width: 260)
+            }
+            SettingsCard("Focus timer") {
+                Stepper("Focus for \(prefs.focusMinutes) minutes", value: $prefs.focusMinutes, in: 5...90, step: 5)
+                Stepper("Break for \(prefs.focusBreakMinutes) minutes", value: $prefs.focusBreakMinutes, in: 1...30)
+            }
+            SettingsCard("World clock") {
+                ForEach(prefs.worldClocks, id: \.self) { id in
+                    HStack {
+                        Text(WorldClockRow.city(id)).font(.system(size: 12))
+                        Spacer()
+                        Button("Remove") { prefs.worldClocks.removeAll { $0 == id } }
+                            .buttonStyle(PlainButtonStyle())
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+                }
+                MenuButton("Add a city…") {
+                    ForEach(WorldClockRow.common, id: \.self) { id in
+                        Button(WorldClockRow.city(id)) {
+                            if !prefs.worldClocks.contains(id) { prefs.worldClocks.append(id) }
+                        }
+                    }
+                }
+                .menuButtonStyle(BorderlessButtonMenuButtonStyle())
+                .frame(width: 140)
+            }
+            SettingsCard("Audio mixer") {
+                Hint("Controls your Mac's volume, mute, microphone level, and which speakers and mic to use, plus the volume of Music or Spotify. macOS doesn't let apps change other apps' volume one by one without installing a sound driver, so that part isn't included.")
             }
         }
+    }
+
+    private var countdownBinding: Binding<Date> {
+        Binding(get: { Date(timeIntervalSince1970: prefs.countdownDate) },
+                set: { prefs.countdownDate = $0.timeIntervalSince1970 })
     }
 }
 
@@ -578,6 +689,9 @@ struct HelpPage: View {
                     }
                     .frame(maxWidth: 220, alignment: .trailing)
                 }
+            }
+            SettingsCard("Send feedback") {
+                FeedbackCard()
             }
             SettingsCard("How to") {
                 HelpRow(symbol: "dock.rectangle", text: "Hover the little glass bar at the bottom of the screen, or rest the mouse on the bottom edge, to bring up the dock.")
@@ -741,6 +855,9 @@ struct ToolsPage: View {
             SettingsCard("Dynamic Island") {
                 IslandSettings()
             }
+            SettingsCard("Touch Bar") {
+                TouchBarSettings()
+            }
             SettingsCard("Clean Up button") {
                 CleanUpSettings()
             }
@@ -850,6 +967,20 @@ struct SiriLearnRow: View {
                 Hint("Now press Siri on the Touch Bar (or ⌘Space held down) within 10 seconds, and leave it open for a couple of seconds.")
             } else if !result.isEmpty {
                 Hint(result + " A report is in ~/Library/Logs/GlassMac-siri.log.")
+            }
+        }
+    }
+}
+
+struct TouchBarSettings: View {
+    @ObservedObject var prefs = Prefs.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Add a ✨ GlassMac button to the Touch Bar", isOn: $prefs.touchBarButton)
+            Hint("It sits in the Control Strip on the right, next to Siri. Tap it for music controls, a volume slider, Clean Up, Apps, Keep Awake, clipboard and window snapping. Tap ✕ to go back.")
+            if !TouchBarController.shared.isSupported {
+                Hint("This Mac doesn't have a Touch Bar, or macOS didn't allow the button.")
             }
         }
     }

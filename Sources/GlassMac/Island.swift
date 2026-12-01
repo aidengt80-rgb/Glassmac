@@ -70,7 +70,9 @@ struct IslandView: View {
 
     @ObservedObject var media = MediaController.shared
 
-    private var scale: CGFloat {
+    private var scale: CGFloat { IslandView.scale(prefs) }
+
+    static func scale(_ prefs: Prefs) -> CGFloat {
         switch prefs.islandSize {
         case "compact": return 0.85
         case "large": return 1.12
@@ -78,11 +80,20 @@ struct IslandView: View {
         }
     }
 
+    /// Resting pill size (before scaling).
+    static let idleSize = CGSize(width: 120, height: 30)
+
+    /// The glass top bar wraps around the island when both are on.
+    static func moldsTopBar(_ prefs: Prefs) -> Bool {
+        prefs.dynamicIsland && prefs.showTopBar && prefs.topBarStyle != "full"
+    }
+
     private var textColor: Color { prefs.islandStyle == "glass" ? .primary : .white }
 
     var body: some View {
         let open: Bool = center.current != nil
-        let visible: Bool = open || (prefs.islandAlwaysOn && prefs.dynamicIsland)
+        let resting: Bool = prefs.islandAlwaysOn || IslandView.moldsTopBar(prefs)
+        let visible: Bool = open || (resting && prefs.dynamicIsland)
         return ZStack(alignment: .top) {
             // The capsule morphs from a tiny pill into a wide card, like the iPhone.
             capsule(open: open)
@@ -122,7 +133,8 @@ struct IslandView: View {
                 EqualizerBars(playing: true).foregroundColor(a.tint)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 10)
+        .padding(.trailing, 20)
         .frame(width: 400, height: 64)
         .foregroundColor(textColor)
         .transition(.asymmetric(insertion: appear, removal: .opacity))
@@ -133,8 +145,8 @@ struct IslandView: View {
         HStack(spacing: 6) {
             if media.isPlaying, let art = media.artwork {
                 Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
-                    .frame(width: 18, height: 18)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .frame(width: 20, height: 20)
+                    .clipShape(Circle())
                 Spacer(minLength: 0)
                 EqualizerBars(playing: true)
                     .foregroundColor(media.artworkColors.first ?? textColor)
@@ -143,24 +155,24 @@ struct IslandView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 7)
-        .frame(width: 120, height: 30)
+        .padding(.horizontal, 6)
+        .frame(width: IslandView.idleSize.width, height: IslandView.idleSize.height)
         .foregroundColor(textColor)
         .transition(.opacity)
     }
 
+    /// Always a perfect pill: the ends are exact half circles at every size, even mid-animation.
     private func capsule(open: Bool) -> some View {
-        let radius: CGFloat = open ? 26 : 15
-        let width: CGFloat = open ? 400 : 120
-        let height: CGFloat = open ? 64 : 30
+        let width: CGFloat = open ? 400 : IslandView.idleSize.width
+        let height: CGFloat = open ? 64 : IslandView.idleSize.height
         let style: String = prefs.islandStyle
         let rim: CGFloat = style == "glass" ? 0 : 0.6
         let shadow: Color = Color.black.opacity(open ? 0.35 : 0.15)
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let shape = Capsule(style: .continuous)
         let colors: [Color] = prefs.tintColors
         return ZStack {
             if style == "glass" {
-                GlassBackground(radius: radius)
+                GlassBackground(radius: height / 2)
             } else if style == "color" {
                 shape.fill(LinearGradient(gradient: Gradient(colors: colors), startPoint: .leading, endPoint: .trailing))
                 shape.fill(Color.black.opacity(0.3))
@@ -170,14 +182,15 @@ struct IslandView: View {
             shape.strokeBorder(GlassBackground.rimGradient, lineWidth: rim)
         }
         .frame(width: width, height: height)
+        .clipShape(shape)
         .shadow(color: shadow, radius: 18, x: 0, y: 8)
     }
 
     @ViewBuilder private func leading(_ a: IslandActivity) -> some View {
         if let img = a.image {
             Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
-                .frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .frame(width: 44, height: 44)
+                .clipShape(Circle())
         } else if let s = a.symbol {
             Image(systemName: s)
                 .font(.system(size: 20, weight: .semibold))

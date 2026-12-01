@@ -17,6 +17,7 @@ struct TopBarView: View {
     @ObservedObject var weather = WeatherService.shared
     @ObservedObject var net = NetworkSpeed.shared
     @ObservedObject var awake = KeepAwake.shared
+    @ObservedObject var island = IslandCenter.shared
 
     static let islandHeight: CGFloat = 34
     static let fullHeight: CGFloat = 26
@@ -26,7 +27,9 @@ struct TopBarView: View {
 
     var body: some View {
         Group {
-            if isIsland {
+            if isIsland && IslandView.moldsTopBar(prefs) {
+                moldedBar
+            } else if isIsland {
                 HStack(spacing: 14) {
                     leftItems
                     Spacer(minLength: 8)
@@ -50,6 +53,46 @@ struct TopBarView: View {
         }
         .font(.system(size: 13, weight: .medium))
         .foregroundColor(.primary)
+    }
+
+    /// Space left in the middle for the Dynamic Island (its width plus a little breathing room each side).
+    static func islandGap(_ prefs: Prefs) -> CGFloat {
+        IslandView.idleSize.width * IslandView.scale(prefs) + 20
+    }
+
+    /// Two glass wings that hug the Dynamic Island, like the iPhone status bar around the island.
+    /// When the island opens wide, the wings melt away and come back after.
+    private var moldedBar: some View {
+        let open: Bool = island.current != nil
+        let gap: CGFloat = TopBarView.islandGap(prefs)
+        let h: CGFloat = TopBarView.islandHeight
+        return HStack(spacing: 0) {
+            HStack(spacing: 14) {
+                leftItems
+                Spacer(minLength: 8)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .frame(height: h)
+            .liquidGlass(radius: h / 2, shadow: 8)
+            .opacity(open ? 0 : 1)
+            .offset(x: open ? -14 : 0)
+
+            Color.clear.frame(width: gap, height: h)
+
+            HStack(spacing: 14) {
+                Spacer(minLength: 8)
+                rightItems
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .frame(height: h)
+            .liquidGlass(radius: h / 2, shadow: 8)
+            .opacity(open ? 0 : 1)
+            .offset(x: open ? 14 : 0)
+        }
+        .animation(.spring(response: 0.45, dampingFraction: 0.8), value: open)
+        .padding(TopBarView.shadowMargin)
     }
 
     private var leftItems: some View {
@@ -131,17 +174,23 @@ struct TopBarView: View {
 
     /// Width of the island so it fits its contents.
     static func islandWidth(prefs: Prefs) -> CGFloat {
-        var w: CGFloat = 250        // sparkle + app name + padding
-        if prefs.showCPU { w += 70 }
-        if prefs.showTopBarWeather && WeatherService.shared.temperature != nil { w += 60 }
-        if prefs.showNetSpeed { w += 76 }
-        if prefs.showKeepAwake { w += 38 }
-        if prefs.showWindowButtons { w += 70 }
-        if prefs.showTopBarMedia && MediaController.shared.hasTrack { w += 230 }
-        if prefs.showBattery && SystemStats.shared.batteryPercent != nil { w += 70 }
-        if prefs.showDate { w += 95 }
-        w += prefs.use24Hour ? 50 : 75
-        return w + shadowMargin * 2
+        var left: CGFloat = 170           // sparkle + app name + padding
+        if prefs.showWindowButtons { left += 70 }
+        var right: CGFloat = 40           // padding
+        if prefs.showCPU { right += 70 }
+        if prefs.showTopBarWeather && WeatherService.shared.temperature != nil { right += 60 }
+        if prefs.showNetSpeed { right += 76 }
+        if prefs.showKeepAwake { right += 38 }
+        if prefs.showTopBarMedia && MediaController.shared.hasTrack { right += 230 }
+        if prefs.showBattery && SystemStats.shared.batteryPercent != nil { right += 70 }
+        if prefs.showDate { right += 95 }
+        right += prefs.use24Hour ? 50 : 75
+        if IslandView.moldsTopBar(prefs) {
+            // Both wings the same width so the island sits exactly in the middle.
+            let wing: CGFloat = max(left, right)
+            return wing * 2 + islandGap(prefs) + shadowMargin * 2
+        }
+        return left + right + 40 + shadowMargin * 2
     }
 }
 

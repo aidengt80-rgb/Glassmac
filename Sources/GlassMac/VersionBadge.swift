@@ -8,7 +8,7 @@ struct VersionNote: Identifiable {
 
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "4.1.2"
+    static let fallbackVersion = "4.2"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion
@@ -16,6 +16,7 @@ enum AppInfo {
 
     /// Version history shown in Help (newest first).
     static let history: [VersionNote] = [
+        VersionNote(version: "4.2", notes: "9 new widgets (News, Audio Mixer, Vinyl, Focus Timer, Countdown, World Clock, Analog Clock, Daily Quote, Network), widget sizes and styles, one-click presets, Touch Bar button, feedback from Help, a perfect-pill Dynamic Island with the top bar wrapped around it"),
         VersionNote(version: "4.1.2", notes: "Hide Apple's menu bar works instantly on macOS 11, no permission prompt needed"),
         VersionNote(version: "4.1.1", notes: "Siri glow finds Siri on macOS 11 (Touch Bar too), plus a Teach GlassMac button that learns Siri on your Mac"),
         VersionNote(version: "4.1", notes: "Clean Up button on the desktop (⌃⌥K) that closes everything except Claude and apps you keep; Dynamic Island can stay on screen, with size, colour, timing and event choices; Siri glow colours, thickness, speed and brightness"),

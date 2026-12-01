@@ -162,6 +162,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ]
 
         // New city or units → fetch the weather again (after you stop typing).
+        // 4.2: widget sizes, news source and the Touch Bar.
+        prefs.$widgetSize.removeDuplicates().dropFirst()
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.rebuildWidgets() } }
+            .store(in: &cancellables)
+        prefs.$newsSource.removeDuplicates().dropFirst()
+            .sink { _ in DispatchQueue.main.async { NewsService.shared.refresh() } }
+            .store(in: &cancellables)
+        TouchBarController.shared.onOpenApps = { [weak self] in self?.toggleLauncher() }
+        TouchBarController.shared.onOpenClipboard = { [weak self] in self?.toggleClipboard() }
+
         prefs.$weatherCity.removeDuplicates().dropFirst()
             .debounce(for: .seconds(1.2), scheduler: RunLoop.main)
             .sink { _ in DispatchQueue.main.async { WeatherService.shared.refresh() } }
@@ -246,7 +256,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func layoutIsland() {
         guard let panel = islandPanel, let screen = mainScreen else { return }
         let size = IslandView.windowSize
-        panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
+        var top: CGFloat = screen.frame.maxY
+        if IslandView.moldsTopBar(prefs) && topBarShownFrame != .zero {
+            // Line the island's middle up with the glass top bar's middle, so it sits in the bar's gap.
+            let barMiddle: CGFloat = topBarShownFrame.maxY - TopBarView.shadowMargin - TopBarView.islandHeight / 2
+            let halfPill: CGFloat = IslandView.idleSize.height * IslandView.scale(prefs) / 2
+            top = min(screen.frame.maxY, barMiddle + halfPill + 6)
+        }
+        panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: top - size.height,
                               width: size.width, height: size.height), display: true)
     }
 
@@ -541,6 +558,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         layoutWidgets()
         MenuBarHider.shared.setEnabled(prefs.menuBarHider)
         layoutCleanUpButton()
+        TouchBarController.shared.setEnabled(prefs.touchBarButton)
+    }
+
+    /// New widget size: rebuild the widget windows (they keep their spots).
+    private func rebuildWidgets() {
+        for (_, panel) in widgets { removeWidgetPanel(panel) }
+        widgets.removeAll()
+        layoutWidgets()
     }
 
     /// The glass Clean Up button on the desktop (bottom left, above the dock; drag it anywhere).
@@ -577,6 +602,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard prefs.showTopBar, !focusHidden, let screen = mainScreen else {
             topBar?.orderOut(nil)
             topBar = nil
+            topBarShownFrame = .zero
+            layoutIsland()
             return
         }
         if topBar == nil {
@@ -600,6 +627,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                            width: w, height: h)
         }
         topBarShownFrame = frame
+        layoutIsland()
         if let panel = topBar { place(panel, shown: frame, hidden: topBarHiddenFrame(frame, screen),
                                       visible: (!prefs.autoHideTopBar || topBarRevealed) && !topBarYielding, animated: false) }
     }

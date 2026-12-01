@@ -3,6 +3,7 @@ import AppKit
 
 enum WidgetKind: String, CaseIterable, Identifiable {
     case greeting, nowPlaying, weather, clock, calendar, battery, system, storage, note
+    case news, mixer, vinyl, focus, countdown, worldClock, analogClock, quote, network
 
     var id: String { rawValue }
 
@@ -17,6 +18,15 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .system: return "System"
         case .note: return "Sticky Note"
         case .weather: return "Weather"
+        case .news: return "News"
+        case .mixer: return "Audio Mixer"
+        case .vinyl: return "Vinyl"
+        case .focus: return "Focus Timer"
+        case .countdown: return "Countdown"
+        case .worldClock: return "World Clock"
+        case .analogClock: return "Analog Clock"
+        case .quote: return "Daily Quote"
+        case .network: return "Network"
         }
     }
 
@@ -31,6 +41,15 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .system: return "cpu"
         case .note: return "note.text"
         case .weather: return "cloud.sun"
+        case .news: return "newspaper"
+        case .mixer: return "slider.vertical.3"
+        case .vinyl: return "opticaldisc"
+        case .focus: return "timer"
+        case .countdown: return "hourglass"
+        case .worldClock: return "globe"
+        case .analogClock: return "clock.fill"
+        case .quote: return "quote.bubble"
+        case .network: return "wifi"
         }
     }
 
@@ -46,13 +65,32 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .system: return CGSize(width: 230, height: 120)
         case .note: return CGSize(width: 230, height: 180)
         case .weather: return CGSize(width: 260, height: 120)
+        case .news: return CGSize(width: 300, height: 190)
+        case .mixer: return CGSize(width: 280, height: 190)
+        case .vinyl: return CGSize(width: 330, height: 164)
+        case .focus: return CGSize(width: 250, height: 120)
+        case .countdown: return CGSize(width: 200, height: 130)
+        case .worldClock: return CGSize(width: 250, height: 140)
+        case .analogClock: return CGSize(width: 190, height: 190)
+        case .quote: return CGSize(width: 260, height: 140)
+        case .network: return CGSize(width: 230, height: 120)
         }
     }
 
     static let margin: CGFloat = 22   // room for the shadow around the card
 
+    /// Small / Normal / Big, from Settings → Widgets.
+    static var scale: CGFloat {
+        switch Prefs.shared.widgetSize {
+        case "small": return 0.85
+        case "large": return 1.2
+        default: return 1
+        }
+    }
+
     var windowSize: CGSize {
-        CGSize(width: size.width + WidgetKind.margin * 2, height: size.height + WidgetKind.margin * 2)
+        let s: CGFloat = WidgetKind.scale
+        return CGSize(width: size.width * s + WidgetKind.margin * 2, height: size.height * s + WidgetKind.margin * 2)
     }
 }
 
@@ -72,20 +110,30 @@ struct WidgetCard<Content: View>: View {
 
     private var glowColors: [Color] {
         switch kind {
-        case .nowPlaying: return media.artworkColors
+        case .nowPlaying, .vinyl: return media.artworkColors
         case .weather: return weather.temperature == nil ? [] : weather.colors
-        default: return []
+        default: return prefs.widgetStyle == "tinted" ? prefs.tintColors : []
         }
     }
 
+    /// "Dark" style: smoky glass with white text.
+    private var dark: Bool { prefs.widgetStyle == "dark" }
+
     var body: some View {
-        content
+        let s: CGFloat = WidgetKind.scale
+        let w: CGFloat = kind.size.width
+        let h: CGFloat = kind.size.height
+        let radius: CGFloat = CGFloat(prefs.cornerRadius)
+        let smoke: Double = dark ? 0.45 : 0
+        let text: Color = dark ? .white : .primary
+        return content
             .padding(16)
-            .frame(width: kind.size.width, height: kind.size.height, alignment: .topLeading)
-            .foregroundColor(.primary)
-            .liquidGlass(radius: CGFloat(prefs.cornerRadius), draggable: true, shadow: 12,
-                         glow: glowColors)
-            .scaleEffect(appeared ? 1 : 0.9)
+            .frame(width: w, height: h, alignment: .topLeading)
+            .foregroundColor(text)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.black.opacity(smoke)))
+            .liquidGlass(radius: radius, draggable: true, shadow: 12, glow: glowColors)
+            .scaleEffect(appeared ? s : s * 0.9)
+            .frame(width: w * s, height: h * s)
             .opacity(appeared ? 1 : 0)
             .padding(WidgetKind.margin)
             .onAppear {
@@ -109,6 +157,15 @@ struct WidgetView: View {
             case .system: SystemWidget()
             case .note: NoteWidget()
             case .weather: WeatherWidget()
+            case .news: NewsWidget()
+            case .mixer: MixerWidget()
+            case .vinyl: VinylWidget()
+            case .focus: FocusWidget()
+            case .countdown: CountdownWidget()
+            case .worldClock: WorldClockWidget()
+            case .analogClock: AnalogClockWidget()
+            case .quote: QuoteWidget()
+            case .network: NetworkWidget()
             }
         }
     }

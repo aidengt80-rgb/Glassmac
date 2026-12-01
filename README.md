@@ -2,6 +2,15 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## What's new in 4.2
+
+- **9 new widgets:** News (BBC, NPR, The Verge, Hacker News, 9to5Mac), Audio Mixer, Vinyl (your album art on a spinning record), Focus Timer, Countdown, World Clock, Analog Clock, Daily Quote and Network.
+- **Presets:** one click for a whole new desk. Choose Music Lover, News Lover, Productivity, Student, Gamer, Traveller, Minimal or Clear desk.
+- **Widget sizes and styles:** Small, Normal or Big, in Glass, Tinted or Dark.
+- **Touch Bar:** a ✨ button in the Control Strip opens music controls, volume, Clean Up, Apps, Keep Awake, clipboard and window snapping.
+- **Dynamic Island:** now a perfect pill, and the glass top bar wraps around it, fading aside when it opens.
+- **Feedback:** send a bug or an idea from Help.
+
 ## What's new in 4.1
 
 - **Clean Up button.** A glass button on your desktop (or ⌃⌥K) closes every app except Claude and the apps you choose to keep. It can hide them instead of quitting them. Drag the dots to move it.
