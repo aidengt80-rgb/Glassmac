@@ -359,7 +359,8 @@ struct NowPlayingWidget: View {
             if media.hasTrack {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
-                        ArtworkView(size: 72, radius: 12)
+                        // Concentric corners: the art's radius is the card's radius minus the padding.
+                        ArtworkView(size: 72, radius: max(6, CGFloat(Prefs.shared.cornerRadius) - 16))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(media.title).font(.system(size: 14, weight: .bold)).lineLimit(1)
                             Text(media.artist).font(.system(size: 12)).opacity(0.75).lineLimit(1)
@@ -378,7 +379,6 @@ struct NowPlayingWidget: View {
                 NothingPlayingView()
             }
         }
-        .background(ArtworkGlow().padding(-16))
     }
 }
 
@@ -387,13 +387,16 @@ struct NowPlayingWidget: View {
 struct MediaDropdownView: View {
     @ObservedObject var media = MediaController.shared
     @ObservedObject var prefs = Prefs.shared
-    static let windowSize = CGSize(width: 300 + 44, height: 430 + 44)
+    static let windowSize = CGSize(width: 300 + 44, height: 500 + 44)
+    static let padding: CGFloat = 18
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 11) {
             if media.hasTrack {
-                ArtworkView(size: 220, radius: 22)
-                    .scaleEffect(media.isPlaying ? 1 : 0.88)
+                // Edge-to-edge art with corners that follow the glass (radius = card radius − padding).
+                ArtworkView(size: 300 - MediaDropdownView.padding * 2,
+                            radius: max(6, CGFloat(prefs.cornerRadius) - MediaDropdownView.padding))
+                    .scaleEffect(media.isPlaying ? 1 : 0.9)
                     .animation(.spring(response: 0.45, dampingFraction: 0.65), value: media.isPlaying)
                 VStack(spacing: 2) {
                     Text(media.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
@@ -427,11 +430,10 @@ struct MediaDropdownView: View {
                 NothingPlayingView()
             }
         }
-        .padding(20)
-        .frame(width: 300, height: 430)
+        .padding(MediaDropdownView.padding)
+        .frame(width: 300, height: 500, alignment: .top)
         .foregroundColor(.primary)
-        .background(ArtworkGlow().clipShape(RoundedRectangle(cornerRadius: CGFloat(prefs.cornerRadius), style: .continuous)))
-        .liquidGlass(radius: CGFloat(prefs.cornerRadius), shadow: 14)
+        .liquidGlass(radius: CGFloat(prefs.cornerRadius), shadow: 14, glow: media.artworkColors)
         .padding(22)
     }
 }
@@ -444,7 +446,7 @@ struct TopBarMediaItem: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            ArtworkView(size: 18, radius: 4)
+            ArtworkView(size: 18, radius: 5)
             VStack(alignment: .leading, spacing: 0) {
                 Text(media.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
             }

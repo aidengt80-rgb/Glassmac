@@ -28,6 +28,8 @@ struct GlassBackground: View {
     var radius: CGFloat
     var bordered: Bool = true
     var draggable: Bool = false
+    /// Extra colours washed into the glass (e.g. album art), drawn under the rim so the edges stay crisp.
+    var glow: [Color] = []
 
     /// Rim light: bright at top-left (225°) and bottom-right (45°), fading between.
     static let rimGradient = AngularGradient(
@@ -64,6 +66,11 @@ struct GlassBackground: View {
                 .init(color: Color.clear, location: 0.6)
             ]), startPoint: .top, endPoint: .bottom)
 
+            if glow.count >= 2 {
+                LinearGradient(gradient: Gradient(colors: glow), startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .opacity(0.45)
+            }
+
             if bordered {
                 // Faint dark inner edge: the "thickness" of the glass
                 shape.strokeBorder(Color.black.opacity(0.10), lineWidth: 5)
@@ -90,9 +97,9 @@ struct GlassBackground: View {
 
 extension View {
     /// Wraps a view in a floating Liquid Glass card with a soft shadow.
-    func liquidGlass(radius: CGFloat, draggable: Bool = false, shadow: CGFloat = 12) -> some View {
+    func liquidGlass(radius: CGFloat, draggable: Bool = false, shadow: CGFloat = 12, glow: [Color] = []) -> some View {
         self
-            .background(GlassBackground(radius: radius, draggable: draggable))
+            .background(GlassBackground(radius: radius, draggable: draggable, glow: glow))
             .shadow(color: Color.black.opacity(0.10), radius: 2, x: 0, y: 1)               // contact shadow
             .shadow(color: Color.black.opacity(0.18), radius: shadow * 1.4, x: 0, y: shadow * 0.6) // ambient
     }

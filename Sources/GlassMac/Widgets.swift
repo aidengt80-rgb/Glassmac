@@ -36,7 +36,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     var size: CGSize {
         switch self {
         case .greeting: return CGSize(width: 230, height: 100)
-        case .nowPlaying: return CGSize(width: 300, height: 200)
+        case .nowPlaying: return CGSize(width: 300, height: 196)
         case .storage: return CGSize(width: 230, height: 110)
         case .clock: return CGSize(width: 230, height: 120)
         case .calendar: return CGSize(width: 230, height: 215)
@@ -56,6 +56,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
 /// Glass card wrapper shared by every widget. Drag anywhere on the glass to move it.
 struct WidgetCard<Content: View>: View {
     @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var media = MediaController.shared
     let kind: WidgetKind
     let content: Content
     @State private var appeared = false
@@ -70,7 +71,8 @@ struct WidgetCard<Content: View>: View {
             .padding(16)
             .frame(width: kind.size.width, height: kind.size.height, alignment: .topLeading)
             .foregroundColor(.primary)
-            .liquidGlass(radius: CGFloat(prefs.cornerRadius), draggable: true, shadow: 12)
+            .liquidGlass(radius: CGFloat(prefs.cornerRadius), draggable: true, shadow: 12,
+                         glow: kind == .nowPlaying ? media.artworkColors : [])
             .scaleEffect(appeared ? 1 : 0.9)
             .opacity(appeared ? 1 : 0)
             .padding(WidgetKind.margin)
