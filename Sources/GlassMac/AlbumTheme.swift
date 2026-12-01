@@ -28,7 +28,7 @@ final class AlbumTheme: ObservableObject {
     /// Bright, saturated neighbours of the album's colours, for the diffused Touch Bar glow.
     private(set) var glowColors: [NSColor] = AlbumTheme.rainbow
     private var lastImage: NSImage?
-    private var palette: Palette?
+    private(set) var palette: Palette?
     private var observer: Any?
     private let context = CIContext(options: nil)
 

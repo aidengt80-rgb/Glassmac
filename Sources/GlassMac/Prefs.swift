@@ -137,6 +137,16 @@ final class Prefs: ObservableObject {
     @Published var albumWallpaper: Bool { didSet { d.set(albumWallpaper, forKey: "albumWallpaper") } }
     @Published var widgetGrid: Bool { didSet { d.set(widgetGrid, forKey: "widgetGrid") } }
     @Published var widgetGridSize: Double { didSet { d.set(widgetGridSize, forKey: "widgetGridSize") } }
+    // 5.0: the mood engine
+    @Published var moodEnabled: Bool { didSet { d.set(moodEnabled, forKey: "moodEnabled") } }
+    @Published var moodSource: String { didSet { d.set(moodSource, forKey: "moodSource") } }   // auto, album, time, weather, wallpaper, fixed
+    @Published var moodPreset: String { didSet { d.set(moodPreset, forKey: "moodPreset") } }
+    @Published var moodGlass: Bool { didSet { d.set(moodGlass, forKey: "moodGlass") } }
+    @Published var moodIsland: Bool { didSet { d.set(moodIsland, forKey: "moodIsland") } }
+    @Published var moodTouchBar: Bool { didSet { d.set(moodTouchBar, forKey: "moodTouchBar") } }
+    @Published var moodWallpaper: Bool { didSet { d.set(moodWallpaper, forKey: "moodWallpaper") } }
+    /// The mood's two glass colours right now (r,g,b,r,g,b). Set by the mood engine, not saved.
+    @Published var moodColors: [Double] = []
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -147,6 +157,11 @@ final class Prefs: ObservableObject {
 
     /// The two colours of the current tint (uses the sampled wallpaper colours for the Wallpaper tint).
     var tintColors: [Color] {
+        // GlassMac 5: the glass follows the mood.
+        if moodEnabled && moodGlass && moodColors.count == 6 {
+            let c = moodColors
+            return [Color(red: c[0], green: c[1], blue: c[2]), Color(red: c[3], green: c[4], blue: c[5])]
+        }
         if glassTint == .wallpaper, wallpaperColors.count == 6 {
             let c = wallpaperColors
             return [Color(red: c[0], green: c[1], blue: c[2]), Color(red: c[3], green: c[4], blue: c[5])]
@@ -256,7 +271,14 @@ final class Prefs: ObservableObject {
             "lyricsSize": 1.0,
             "albumWallpaper": false,
             "widgetGrid": true,
-            "widgetGridSize": 24.0
+            "widgetGridSize": 24.0,
+            "moodEnabled": true,
+            "moodSource": "auto",
+            "moodPreset": "lofi",
+            "moodGlass": true,
+            "moodIsland": true,
+            "moodTouchBar": true,
+            "moodWallpaper": false
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -351,6 +373,13 @@ final class Prefs: ObservableObject {
         albumWallpaper = d.bool(forKey: "albumWallpaper")
         widgetGrid = d.bool(forKey: "widgetGrid")
         widgetGridSize = d.double(forKey: "widgetGridSize")
+        moodEnabled = d.bool(forKey: "moodEnabled")
+        moodSource = d.string(forKey: "moodSource") ?? "auto"
+        moodPreset = d.string(forKey: "moodPreset") ?? "lofi"
+        moodGlass = d.bool(forKey: "moodGlass")
+        moodIsland = d.bool(forKey: "moodIsland")
+        moodTouchBar = d.bool(forKey: "moodTouchBar")
+        moodWallpaper = d.bool(forKey: "moodWallpaper")
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

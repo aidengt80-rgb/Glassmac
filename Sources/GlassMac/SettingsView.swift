@@ -4,11 +4,12 @@ import AppKit
 // MARK: - Window layout: glass sidebar + page
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case themes, look, topBar, dock, widgets, windows, media, tools, extras, help, about
+    case mood, themes, look, topBar, dock, widgets, windows, media, tools, extras, help, about
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .mood: return "Mood"
         case .themes: return "Themes"
         case .look: return "Glass"
         case .topBar: return "Top Bar"
@@ -25,6 +26,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .mood: return "sparkles"
         case .themes: return "paintpalette"
         case .look: return "drop"
         case .topBar: return "menubar.rectangle"
@@ -43,7 +45,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var prefs = Prefs.shared
     var onShowWelcome: () -> Void = {}
-    @State private var page: SettingsPage = .themes
+    @State private var page: SettingsPage = .mood
 
     static let size = NSSize(width: 760, height: 560)
 
@@ -133,6 +135,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var pageContent: some View {
         switch page {
+        case .mood: MoodPage()
         case .themes: ThemesPage()
         case .look: LookPage()
         case .topBar: TopBarPage()

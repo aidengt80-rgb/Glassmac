@@ -64,6 +64,7 @@ final class IslandCenter: ObservableObject {
 }
 
 struct IslandView: View {
+    @ObservedObject var mood = MoodEngine.shared
     @ObservedObject var center = IslandCenter.shared
     @ObservedObject var prefs = Prefs.shared
     static let windowSize = CGSize(width: 460, height: 120)
@@ -167,6 +168,8 @@ struct IslandView: View {
         let height: CGFloat = open ? 64 : IslandView.idleSize.height
         let style: String = prefs.islandStyle
         let shadow: Color = Color.black.opacity(open ? 0.3 : 0)
+        let glowOn: Bool = prefs.moodEnabled && prefs.moodIsland
+        let glow: Color = glowOn ? mood.palette.accent.color.opacity(open ? 0.35 : 0.55) : Color.clear
         let shape = Capsule(style: .continuous)
         let colors: [Color] = prefs.tintColors
         return ZStack {
@@ -182,6 +185,8 @@ struct IslandView: View {
         }
         .frame(width: width, height: height)
         .clipShape(shape)
+        // GlassMac 5: a soft halo in the mood's colour.
+        .shadow(color: glow, radius: open ? 20 : 9, x: 0, y: 0)
         .shadow(color: shadow, radius: 18, x: 0, y: 8)
     }
 

@@ -153,6 +153,9 @@ final class WeatherService: ObservableObject {
     @Published var place = ""
     @Published var isDay = true
     @Published var error: String?
+    /// Today's sunrise and sunset, in minutes after midnight (local time where the city is).
+    @Published var sunrise: Int?
+    @Published var sunset: Int?
 
     private var timer: Timer?
     private var coords: (lat: Double, lon: Double, city: String)?
@@ -197,7 +200,7 @@ final class WeatherService: ObservableObject {
             URLQueryItem(name: "latitude", value: String(lat)),
             URLQueryItem(name: "longitude", value: String(lon)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
-            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min"),
+            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,sunrise,sunset"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "1"),
             URLQueryItem(name: "temperature_unit", value: Prefs.shared.useCelsius ? "celsius" : "fahrenheit")
@@ -218,8 +221,18 @@ final class WeatherService: ObservableObject {
                 self.isDay = ((current["is_day"] as? NSNumber)?.intValue ?? 1) == 1
                 self.high = ((daily?["temperature_2m_max"] as? [NSNumber])?.first)?.doubleValue
                 self.low = ((daily?["temperature_2m_min"] as? [NSNumber])?.first)?.doubleValue
+                self.sunrise = WeatherService.minutes((daily?["sunrise"] as? [String])?.first)
+                self.sunset = WeatherService.minutes((daily?["sunset"] as? [String])?.first)
             }
         }.resume()
+    }
+
+    /// "2026-12-01T07:12" → 432 (minutes after midnight).
+    static func minutes(_ iso: String?) -> Int? {
+        guard let s = iso, let t = s.split(separator: "T").last else { return nil }
+        let parts = t.split(separator: ":")
+        guard parts.count >= 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
+        return h * 60 + m
     }
 
     /// SF Symbol and words for the WMO weather code Open-Meteo returns.

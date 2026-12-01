@@ -188,8 +188,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .store(in: &cancellables)
         // 4.8: album wallpaper, lyrics on the desktop, widget grid.
         AlbumWallpaper.shared.restoreIfLeftOver()
-        prefs.$albumWallpaper.removeDuplicates()
-            .sink { _ in DispatchQueue.main.async { AlbumWallpaper.shared.setEnabled(Prefs.shared.albumWallpaper) } }
+        // 5.0: the mood engine, and the wallpaper that can follow it.
+        MoodEngine.shared.start()
+        if !UserDefaults.standard.bool(forKey: "seenMoodIntro") {
+            UserDefaults.standard.set(true, forKey: "seenMoodIntro")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "GlassMac 5: your Mac has a mood",
+                                                        subtitle: "Settings → Mood to choose where it comes from",
+                                                        tint: MoodEngine.shared.palette.accent.color))
+            }
+        }
+        Publishers.CombineLatest3(prefs.$albumWallpaper, prefs.$moodWallpaper, prefs.$moodEnabled)
+            .sink { _ in DispatchQueue.main.async { AlbumWallpaper.shared.sync() } }
             .store(in: &cancellables)
         prefs.$desktopLyrics.removeDuplicates()
             .sink { _ in DispatchQueue.main.async { DesktopLyrics.shared.setEnabled(Prefs.shared.desktopLyrics) } }

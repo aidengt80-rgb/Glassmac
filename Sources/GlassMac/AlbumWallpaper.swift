@@ -9,9 +9,11 @@ import CoreImage
 final class AlbumWallpaper {
     static let shared = AlbumWallpaper()
 
-    private var watcher: AnyCancellable?
+    private var watchers = Set<AnyCancellable>()
     private var enabled = false
-    private var lastVersion = -1
+    private var lastKey = ""
+    private var lastMoodRender = Date.distantPast
+    private var lastMoodName = ""
     private let savedKey = "wallpaperBeforeAlbum"
     private let context = CIContext(options: nil)
 
@@ -23,26 +25,42 @@ final class AlbumWallpaper {
         return dir
     }
 
+    /// On when Album wallpaper or the mood wallpaper is switched on.
+    static var wanted: Bool {
+        let p = Prefs.shared
+        return p.albumWallpaper || (p.moodEnabled && p.moodWallpaper)
+    }
+
+    /// Turns the wallpaper on or off to match the settings.
+    func sync() { setEnabled(AlbumWallpaper.wanted) }
+
     func setEnabled(_ on: Bool) {
-        if on == enabled { return }
+        if on == enabled {
+            if on { apply() }   // the mix of options changed: pick the right picture
+            return
+        }
         enabled = on
         if on {
-            lastVersion = -1
+            lastKey = ""
+            lastMoodName = ""
             saveOriginal()
             AlbumTheme.shared.update()
-            watcher = AlbumTheme.shared.$version.sink { [weak self] _ in
+            let kick: () -> Void = { [weak self] in
                 // @Published sends before the change lands, so look on the next pass.
                 DispatchQueue.main.async { self?.apply() }
             }
+            AlbumTheme.shared.$version.sink { _ in kick() }.store(in: &watchers)
+            MoodEngine.shared.$version.sink { _ in kick() }.store(in: &watchers)
+            MediaController.shared.$isPlaying.removeDuplicates().sink { _ in kick() }.store(in: &watchers)
         } else {
-            watcher = nil
+            watchers.removeAll()
             restore()
         }
     }
 
     /// Called at launch: if GlassMac quit without putting your wallpaper back, do it now.
     func restoreIfLeftOver() {
-        if !Prefs.shared.albumWallpaper { restore() }
+        if !AlbumWallpaper.wanted { restore() }
     }
 
     private func saveOriginal() {
@@ -69,19 +87,42 @@ final class AlbumWallpaper {
 
     private func apply() {
         guard enabled else { return }
+        let prefs = Prefs.shared
+        let media = MediaController.shared
         let theme = AlbumTheme.shared
-        guard theme.version != lastVersion else { return }
-        guard let art = MediaController.shared.artwork,
-              let cg = art.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-        lastVersion = theme.version
-        let screens = NSScreen.screens
-        guard let main = screens.first else { return }
+        guard let main = NSScreen.screens.first else { return }
         let size: CGSize = main.frame.size
-        let accent: NSColor = theme.nsColors.first ?? NSColor.orange
-        let ctx = context
+        let art: NSImage? = media.hasTrack ? media.artwork : nil
+        let moodOn: Bool = prefs.moodEnabled && prefs.moodWallpaper
+        // The album wins while music plays (or always, if the mood wallpaper is off).
+        if prefs.albumWallpaper, let a = art, (media.isPlaying || !moodOn),
+           let cg = a.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            let key: String = "album-\(theme.version)"
+            guard key != lastKey else { return }
+            lastKey = key
+            let accent: NSColor = theme.nsColors.first ?? NSColor.orange
+            let ctx = context
+            write { AlbumWallpaper.render(cg, size: size, accent: accent, context: ctx) }
+            return
+        }
+        guard moodOn else { return }
+        // The sky shifts a little every minute: only paint a new picture when the mood's name
+        // changes, or every 15 minutes.
+        let mood = MoodEngine.shared
+        let fresh: Bool = mood.name != lastMoodName || Date().timeIntervalSince(lastMoodRender) > 15 * 60
+        guard fresh || lastKey.hasPrefix("album") || lastKey.isEmpty else { return }
+        lastKey = "mood"
+        lastMoodName = mood.name
+        lastMoodRender = Date()
+        let palette: MoodPalette = mood.palette
+        write { AlbumWallpaper.renderMood(palette, size: size) }
+    }
+
+    /// Paints the picture in the background, saves it and sets it on every screen.
+    private func write(_ paint: @escaping () -> NSBitmapImageRep?) {
         let dir = folder
         DispatchQueue.global(qos: .utility).async {
-            guard let image = AlbumWallpaper.render(cg, size: size, accent: accent, context: ctx) else { return }
+            guard let image = paint() else { return }
             // A fresh file name each time, because macOS caches pictures by name.
             let url = dir.appendingPathComponent("album-\(Int(Date().timeIntervalSince1970 * 1000)).png")
             guard let data = image.representation(using: .png, properties: [:]), (try? data.write(to: url)) != nil else { return }
@@ -105,6 +146,59 @@ final class AlbumWallpaper {
         guard let files = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
         for f in files where f.lastPathComponent.hasPrefix("album-") && f.lastPathComponent != keeping?.lastPathComponent {
             try? fm.removeItem(at: f)
+        }
+    }
+
+    /// The mood as a wallpaper: soft overlapping glows of its colours, like light through frosted
+    /// glass, with a vignette and a little grain.
+    static func renderMood(_ p: MoodPalette, size: CGSize) -> NSBitmapImageRep? {
+        let w: Int = max(320, Int(size.width / 2))
+        let h: Int = max(200, Int(size.height / 2))
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0),
+              let g = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+        let c: CGContext = g.cgContext
+        let fw: CGFloat = CGFloat(w)
+        let fh: CGFloat = CGFloat(h)
+        c.setFillColor(p.deep.ns.cgColor)
+        c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        let space = CGColorSpaceCreateDeviceRGB()
+        func glow(_ col: MoodRGB, _ alpha: CGFloat, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
+            let a: CGColor = col.ns.withAlphaComponent(alpha).cgColor
+            let b: CGColor = col.ns.withAlphaComponent(0).cgColor
+            guard let grad = CGGradient(colorsSpace: space, colors: [a, b] as CFArray, locations: [0, 1]) else { return }
+            let centre = CGPoint(x: fw * x, y: fh * y)
+            c.drawRadialGradient(grad, startCenter: centre, startRadius: 0, endCenter: centre, endRadius: fw * r, options: [])
+        }
+        glow(p.mid, 0.95, 0.25, 0.75, 0.75)
+        glow(p.accent, 0.75, 0.78, 0.30, 0.55)
+        glow(p.mid.mix(p.accent, 0.5), 0.6, 0.55, 0.85, 0.45)
+        glow(p.light, 0.35, 0.92, 0.95, 0.35)
+        glow(p.accent, 0.35, 0.10, 0.10, 0.40)
+        let dark0: CGColor = NSColor.black.withAlphaComponent(0).cgColor
+        let dark1: CGColor = NSColor.black.withAlphaComponent(0.45).cgColor
+        if let vignette = CGGradient(colorsSpace: space, colors: [dark0, dark1] as CFArray, locations: [0.5, 1]) {
+            let centre = CGPoint(x: fw / 2, y: fh / 2)
+            c.drawRadialGradient(vignette, startCenter: centre, startRadius: 0, endCenter: centre,
+                                 endRadius: hypot(fw, fh) / 2, options: [.drawsAfterEndLocation])
+        }
+        grain(c, w, h)
+        c.flush()
+        return rep
+    }
+
+    /// Fine grain so big soft gradients don't show steps.
+    static func grain(_ c: CGContext, _ w: Int, _ h: Int) {
+        var seed: UInt32 = 12345
+        for _ in 0..<(w * h / 40) {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            let x: Int = Int(seed % UInt32(w))
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            let y: Int = Int(seed % UInt32(h))
+            let light: Bool = seed & 0x100 != 0
+            c.setFillColor(light ? NSColor.white.withAlphaComponent(0.05).cgColor : NSColor.black.withAlphaComponent(0.06).cgColor)
+            c.fill(CGRect(x: x, y: y, width: 1, height: 1))
         }
     }
 

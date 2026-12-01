@@ -454,14 +454,15 @@ final class TouchBarLightView: NSView {
 
     private func draw() {
         let music = MusicLevel.shared
-        let colors: [NSColor] = AlbumTheme.shared.glowColors
+        let colors: [NSColor] = MoodEngine.touchBarColors
         let bounds: CGRect = self.bounds
         guard bounds.width > 0 else { return }
         clock += 1.0 / 30.0
         let playing: Bool = MediaController.shared.isPlaying
         // The colours drift along faster when the music is loud; slowly breathe when paused.
-        let level: Double = playing ? music.level : 0.25 + 0.12 * sin(clock * 1.3)
-        flow += (0.0025 + 0.01 * level) * (playing ? 1 : 0.5)
+        let energy: Double = MoodEngine.shared.energy
+        let level: Double = playing ? music.level : 0.25 + 0.12 * sin(clock * (0.8 + energy))
+        flow += (0.0025 + 0.01 * level) * (playing ? 1 : 0.4 + energy * 0.4)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)

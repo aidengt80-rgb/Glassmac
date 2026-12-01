@@ -8,7 +8,7 @@ struct VersionNote: Identifiable {
 
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "4.8"
+    static let fallbackVersion = "5.0b1"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion
@@ -16,6 +16,7 @@ enum AppInfo {
 
     /// Version history shown in Help (newest first).
     static let history: [VersionNote] = [
+        VersionNote(version: "5.0b1", notes: "GlassMac 5 prerelease 1: your Mac has a mood. One shared vibe from your music, the sky and sun, the weather, your wallpaper or a preset (Lo-fi Night, Neon City, Rainy Café…). The glass, the island glow, the Touch Bar and an optional wallpaper all follow it and fade smoothly"),
         VersionNote(version: "4.8", notes: "Vinyl Mode is now a Listening Room: the album flows across the whole screen and breathes with the beat, the record slides out of its sleeve, lyrics roll by. Diffused edge-to-edge Touch Bar glow (tap, swipe, hold). Album wallpaper, synced lyrics on your desktop, and widgets that snap to a grid"),
         VersionNote(version: "4.7", notes: "Vinyl Mode made from your album cover: the room, turntable, platter, mat, tonearm, knobs, meters and lights all take their colours from the art and fade to each new song. Touch Bar light show fixed (it was too wide to fit), plus a Test button and a log"),
         VersionNote(version: "4.6.1", notes: "Hide desktop files and folders for a clean wallpaper (Settings → Top Bar, or the ✨ menu)"),

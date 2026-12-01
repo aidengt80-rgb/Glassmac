@@ -2,6 +2,12 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## GlassMac 5 prerelease 1: your Mac has a mood ✨
+- **One shared mood** for the whole Mac. It can come from the album you're playing, the time of day (with your real sunrise and sunset), the weather, your wallpaper or a preset.
+- **8 presets:** Lo-fi Night, Summer Drive, Rainy Café, Neon City, Forest Morning, Ocean Calm, Cherry Blossom and Midnight Jazz.
+- **Things that follow it:** the glass colour, a soft halo around the Dynamic Island, the Touch Bar glow, and (optionally) your wallpaper. Every change fades smoothly.
+- There's a new **Mood** page at the top of Settings, with a live swatch and a timeline of your day.
+
 ## What's new in 4.8: the Listening Room 🎧
 - **Vinyl Mode redesigned.** The album flows across the whole screen, slowly turning and breathing with the beat. The record slides out of its sleeve when you press play, and the lyrics roll by beside it. The classic turntable is still there under Settings → Media → Vinyl Mode → Look.
 - **Diffused Touch Bar glow**, edge to edge, like an RGB light bar behind frosted acrylic. Tap it to play or pause, swipe to skip, and hold it for the controls.
