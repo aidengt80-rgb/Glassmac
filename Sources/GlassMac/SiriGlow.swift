@@ -46,29 +46,52 @@ final class SiriGlowController {
         return Prefs.shared.siriLearnedOwners.contains(owner)
     }
 
-    /// Owner names and sizes of every visible window (no special permission needed).
-    static func visibleWindows() -> [(owner: String, size: CGSize)] {
+    struct WindowInfo {
+        let owner: String
+        let frame: CGRect
+        let layer: Int
+
+        /// Owner plus rough size, e.g. "Siri|60|60". Lets GlassMac learn Siri's orb even when a
+        /// shared system process draws it.
+        var signature: String {
+            let w: Int = Int((frame.width / 10).rounded()) * 10
+            let h: Int = Int((frame.height / 10).rounded()) * 10
+            return "\(owner)|\(w)|\(h)"
+        }
+
+        var describe: String {
+            return "\(owner)  size \(Int(frame.width))x\(Int(frame.height))  at \(Int(frame.minX)),\(Int(frame.minY))  layer \(layer)"
+        }
+    }
+
+    /// Every visible window that isn't GlassMac's (no special permission needed).
+    static func visibleWindows() -> [WindowInfo] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return [] }
         let me: Int = Int(ProcessInfo.processInfo.processIdentifier)
-        var result: [(owner: String, size: CGSize)] = []
+        var result: [WindowInfo] = []
         for info in list {
             guard let owner = info[kCGWindowOwnerName as String] as? String else { continue }
-            let pid: Int = (info[kCGWindowOwnerPID as String] as? Int) ?? 0
+            let pid: Int = (info[kCGWindowOwnerPID as String] as? NSNumber)?.intValue ?? 0
             if pid == me { continue }
-            let alpha: Double = (info[kCGWindowAlpha as String] as? Double) ?? 1
+            let alpha: Double = (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1
             if alpha < 0.05 { continue }
-            var size = CGSize.zero
+            let layer: Int = (info[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
+            var frame = CGRect.zero
             if let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
                let b = CGRect(dictionaryRepresentation: boundsDict as CFDictionary) {
-                size = b.size
+                frame = b
             }
-            result.append((owner: owner, size: size))
+            result.append(WindowInfo(owner: owner, frame: frame, layer: layer))
         }
         return result
     }
 
     static func siriIsShowing() -> Bool {
-        for w in visibleWindows() where w.size.width > 60 && w.size.height > 40 {
+        let learned: [String] = Prefs.shared.siriLearnedOwners
+        for w in visibleWindows() {
+            // The Siri orb can be small (about 55 points), so allow small windows.
+            guard w.frame.width >= 30 && w.frame.height >= 30 else { continue }
+            if learned.contains(w.signature) { return true }
             if isSiriOwner(w.owner) { return true }
         }
         return false
@@ -76,34 +99,45 @@ final class SiriGlowController {
 
     // MARK: Teach GlassMac what Siri looks like on this Mac
 
-    /// Records which new windows appear in the next few seconds while you open Siri, saves their
-    /// owners so the glow knows them from now on, and writes a log you can share.
+    /// Records which new windows appear in the next few seconds while you open Siri, remembers them
+    /// so the glow knows them from now on, and writes a detailed log you can share.
     func learn(seconds: TimeInterval = 10, done: @escaping (String) -> Void) {
+        let start: [WindowInfo] = SiriGlowController.visibleWindows()
         var baseline = Set<String>()
-        for w in SiriGlowController.visibleWindows() { baseline.insert(w.owner) }
-        var seen: [String: CGSize] = [:]
+        for w in start { baseline.insert(w.signature) }
+        var seen: [String: WindowInfo] = [:]
+        let screen: CGSize = NSScreen.screens.first?.frame.size ?? CGSize(width: 1440, height: 900)
         let started = Date()
-        Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { timer in
-            for w in SiriGlowController.visibleWindows() where !baseline.contains(w.owner) {
-                if SiriGlowController.notSiri.contains(w.owner) { continue }
-                if w.size.width > 60 && w.size.height > 40 { seen[w.owner] = w.size }
+        Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { timer in
+            for w in SiriGlowController.visibleWindows() where !baseline.contains(w.signature) {
+                let small: Bool = w.frame.width < 30 || w.frame.height < 30
+                let huge: Bool = w.frame.width > screen.width * 0.9 && w.frame.height > screen.height * 0.9
+                if small || huge { continue }
+                seen[w.signature] = w
             }
             guard Date().timeIntervalSince(started) >= seconds else { return }
             timer.invalidate()
-            var lines: [String] = ["GlassMac Siri check, \(Date())", "Windows already open: " + baseline.sorted().joined(separator: ", ")]
+            var lines: [String] = ["GlassMac Siri check, \(Date())", "macOS " + ProcessInfo.processInfo.operatingSystemVersionString, "",
+                                   "Windows before Siri:"]
+            for w in start { lines.append("  " + w.describe) }
+            lines.append("")
+            lines.append("New windows while Siri was open:")
             let found: [String] = seen.keys.sorted()
-            lines.append("New windows while Siri was open: " + (found.isEmpty ? "none" : found.joined(separator: ", ")))
+            if found.isEmpty { lines.append("  none") }
+            for key in found { if let w = seen[key] { lines.append("  " + w.describe) } }
             let log: String = lines.joined(separator: "\n")
             let path: String = NSHomeDirectory() + "/Library/Logs/GlassMac-siri.log"
             try? log.write(toFile: path, atomically: true, encoding: .utf8)
             let prefs = Prefs.shared
-            for owner in found where !prefs.siriLearnedOwners.contains(owner) {
-                prefs.siriLearnedOwners.append(owner)
+            for key in found where !prefs.siriLearnedOwners.contains(key) {
+                prefs.siriLearnedOwners.append(key)
             }
             if found.isEmpty {
-                done("No Siri window showed up. Try again and open Siri within 10 seconds.")
+                done("No new window showed up. Try again and open Siri within 10 seconds.")
             } else {
-                done("Learned: " + found.joined(separator: ", ") + ". The glow will now follow Siri.")
+                var names: [String] = []
+                for key in found { if let w = seen[key], !names.contains(w.owner) { names.append(w.owner) } }
+                done("Learned Siri's window (" + names.joined(separator: ", ") + "). The glow will now follow Siri.")
             }
         }
     }
