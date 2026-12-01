@@ -116,9 +116,10 @@ struct DockView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
             .background(
-                GlassBackground(radius: min(28, size * 0.45))
+                GlassBackground(radius: min(34, size * 0.55))
                     .frame(height: size + 22)
-                    .shadow(color: Color.black.opacity(0.28), radius: 14, x: 0, y: 6),
+                    .shadow(color: Color.black.opacity(0.10), radius: 2, x: 0, y: 1)
+                    .shadow(color: Color.black.opacity(0.18), radius: 18, x: 0, y: 8),
                 alignment: .bottom
             )
             .padding(.bottom, 10)

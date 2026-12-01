@@ -30,6 +30,7 @@ final class Prefs: ObservableObject {
 
     // Look
     @Published var tint: String { didSet { d.set(tint, forKey: "tint") } }
+    @Published var glassClarity: Double { didSet { d.set(glassClarity, forKey: "glassClarity") } }
     @Published var glassStrength: Double { didSet { d.set(glassStrength, forKey: "glassStrength") } }
     @Published var cornerRadius: Double { didSet { d.set(cornerRadius, forKey: "cornerRadius") } }
     @Published var appearanceMode: String { didSet { d.set(appearanceMode, forKey: "appearanceMode") } } // auto, light, dark
@@ -71,9 +72,10 @@ final class Prefs: ObservableObject {
         // Local copy: stored properties can't be read before they are all set.
         let d = UserDefaults.standard
         d.register(defaults: [
-            "tint": "ocean",
-            "glassStrength": 0.6,
-            "cornerRadius": 22.0,
+            "tint": "clear",
+            "glassClarity": 0.6,
+            "glassStrength": 0.5,
+            "cornerRadius": 28.0,
             "appearanceMode": "auto",
             "showTopBar": true,
             "topBarStyle": "island",
@@ -91,7 +93,8 @@ final class Prefs: ObservableObject {
             "enabledWidgets": ["clock", "calendar", "battery"],
             "noteText": "Click here to type a note ✏️"
         ])
-        tint = d.string(forKey: "tint") ?? "ocean"
+        tint = d.string(forKey: "tint") ?? "clear"
+        glassClarity = d.double(forKey: "glassClarity")
         glassStrength = d.double(forKey: "glassStrength")
         cornerRadius = d.double(forKey: "cornerRadius")
         appearanceMode = d.string(forKey: "appearanceMode") ?? "auto"

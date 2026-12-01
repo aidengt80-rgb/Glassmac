@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var topBarLeftAt: Date?
     private var dockLeftAt: Date?
     private var mouseTimer: Timer?
+    private var versionBadge: GlassPanel?
+    private var badgeShown = false
 
     // Menu items whose tick marks we update
     private var showTopBarItem: NSMenuItem!
@@ -60,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resetWidgets),
                                                name: .glassMacResetWidgets, object: nil)
+
+        setupVersionBadge()
 
         // Watch the mouse so auto-hidden bars slide in at the screen edges.
         mouseTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
@@ -108,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openSettings() {
         if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 470),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 540),
                              styleMask: [.titled, .closable, .miniaturizable],
                              backing: .buffered, defer: false)
             w.title = "GlassMac"
@@ -149,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func screensChanged() {
         layoutTopBar()
         layoutDock()
+        layoutVersionBadge()
     }
 
     private func layoutTopBar() {
@@ -226,9 +231,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    // MARK: Version badge (bottom-left corner)
+
+    private func setupVersionBadge() {
+        let panel = GlassPanel(level: .floating)
+        panel.ignoresMouseEvents = true      // just a label: never blocks clicks
+        panel.contentView = NSHostingView(rootView: VersionBadgeView())
+        panel.alphaValue = 0
+        versionBadge = panel
+        layoutVersionBadge()
+    }
+
+    private func layoutVersionBadge() {
+        guard let panel = versionBadge, let screen = mainScreen else { return }
+        let size = VersionBadgeView.windowSize
+        panel.setFrame(NSRect(x: screen.frame.minX, y: screen.frame.minY, width: size.width, height: size.height), display: true)
+        panel.orderFrontRegardless()
+    }
+
+    private func updateVersionBadge(mouse: NSPoint, screen: NSScreen) {
+        guard let panel = versionBadge else { return }
+        let corner = NSRect(x: screen.frame.minX, y: screen.frame.minY, width: 36, height: 36)
+        let zone = badgeShown ? panel.frame : corner
+        let wantShown = zone.contains(mouse)
+        guard wantShown != badgeShown else { return }
+        badgeShown = wantShown
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = wantShown ? 0.18 : 0.3
+            panel.animator().alphaValue = wantShown ? 1 : 0
+        }
+    }
+
     private func checkMouseForAutoHide() {
         guard let screen = mainScreen else { return }
         let mouse = NSEvent.mouseLocation
+        updateVersionBadge(mouse: mouse, screen: screen)
         let edge: CGFloat = 3
         let hideDelay: TimeInterval = 0.5
 

@@ -5,7 +5,8 @@ A customization app for your Mac that adds a "Liquid Glass" look to older macOS 
 - **Glass top bar**: a floating glass "island" (or a full-width bar in place of the menu bar) showing the current app, CPU, battery, date and time.
 - **Glass dock**: your pinned apps plus open apps, with magnify-on-hover, running dots, and right-click to keep, remove or quit.
 - **Desktop widgets**: Clock, Calendar, Battery, System and a Sticky Note. They sit behind your windows, and you drag them by their glass.
-- **Themes**: 7 glass colours, tint strength, corner roundness, light or dark glass.
+- **iOS-style Liquid Glass**: clear lens-like glass with twin rim highlights, an inner glow and soft shadows. Adjust clarity (frosted ↔ crystal clear), 7 tint colours, tint strength, corner roundness, light or dark.
+- **Version tag**: move the mouse to the bottom-left corner of the screen to see which version you're running.
 
 Works on macOS 11 Big Sur and newer, on Intel Macs (like a 2019 MacBook Pro) and Apple Silicon.
 It never touches system files and does **not** need SIP turned off. Everything is undoable.

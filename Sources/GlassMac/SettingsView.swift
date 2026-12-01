@@ -11,7 +11,7 @@ struct SettingsView: View {
             HelpTab().tabItem { Text("Help") }
         }
         .padding(16)
-        .frame(width: 520, height: 470)
+        .frame(width: 520, height: 540)
     }
 }
 
@@ -45,6 +45,9 @@ struct LookTab: View {
                     }
                 }
             }
+
+            SectionTitle(text: "Clarity (frosted ↔ crystal clear)")
+            Slider(value: $prefs.glassClarity, in: 0...1)
 
             SectionTitle(text: "Colour strength")
             Slider(value: $prefs.glassStrength, in: 0...1)

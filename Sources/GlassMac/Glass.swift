@@ -18,31 +18,62 @@ struct VisualEffect: NSViewRepresentable {
     }
 }
 
-/// "Liquid Glass" style background: blur + colour tint + shiny top highlight + bright rim.
+/// iOS 26-style "Liquid Glass": a clear lens rather than frosted plastic.
+///  - light blur you can see through (adjustable "Clarity")
+///  - twin specular highlights on the rim (top-left and bottom-right), like light on a curved edge
+///  - a soft inner glow and a faint dark inner edge, so the shape reads as thick glass
+///  - a gentle top sheen and a wide, soft shadow
 struct GlassBackground: View {
     @ObservedObject var prefs = Prefs.shared
     var radius: CGFloat
     var bordered: Bool = true
     var draggable: Bool = false
 
+    /// Rim light: bright at top-left (225°) and bottom-right (45°), fading between.
+    static let rimGradient = AngularGradient(
+        gradient: Gradient(stops: [
+            .init(color: Color.white.opacity(0.10), location: 0.00),   // right
+            .init(color: Color.white.opacity(0.55), location: 0.125),  // bottom-right
+            .init(color: Color.white.opacity(0.08), location: 0.375),  // bottom-left
+            .init(color: Color.white.opacity(0.95), location: 0.625),  // top-left
+            .init(color: Color.white.opacity(0.12), location: 0.875),  // top-right
+            .init(color: Color.white.opacity(0.10), location: 1.00)
+        ]),
+        center: .center, angle: .degrees(0))
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let tint = prefs.glassTint
+        // Clarity 0 = frosted, 1 = almost perfectly clear.
+        let blurOpacity = 1.0 - prefs.glassClarity * 0.65
         return ZStack {
-            VisualEffect(material: .hudWindow)
+            VisualEffect(material: .popover)
+                .opacity(blurOpacity)
 
-            // Colour tint
+            // A whisper of white so clear glass still reads as a surface
+            Color.white.opacity(0.04 + 0.06 * prefs.glassClarity)
+
+            // Colour tint (subtle, like iOS tinted glass)
             LinearGradient(gradient: Gradient(colors: tint.colors),
                            startPoint: .topLeading, endPoint: .bottomTrailing)
-                .opacity(prefs.glassStrength * 0.45)
+                .opacity(prefs.glassStrength * 0.35)
 
-            // Specular sheen across the top, like light hitting curved glass
-            LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.32), Color.white.opacity(0.06), Color.clear]),
-                           startPoint: .top, endPoint: .center)
+            // Curved top sheen
+            LinearGradient(gradient: Gradient(stops: [
+                .init(color: Color.white.opacity(0.22), location: 0.0),
+                .init(color: Color.white.opacity(0.05), location: 0.35),
+                .init(color: Color.clear, location: 0.6)
+            ]), startPoint: .top, endPoint: .bottom)
 
-            // Soft glow from the bottom edge (light refracting through)
-            LinearGradient(gradient: Gradient(colors: [Color.clear, Color.white.opacity(0.10)]),
-                           startPoint: .center, endPoint: .bottom)
+            if bordered {
+                // Faint dark inner edge: the "thickness" of the glass
+                shape.strokeBorder(Color.black.opacity(0.10), lineWidth: 5)
+                    .blur(radius: 4)
+                // Soft inner glow along the rim (light bending through the edge)
+                shape.strokeBorder(GlassBackground.rimGradient, lineWidth: 4)
+                    .blur(radius: 3)
+                    .opacity(0.6)
+            }
 
             if draggable { WindowDragArea() }
         }
@@ -50,10 +81,8 @@ struct GlassBackground: View {
         .overlay(
             Group {
                 if bordered {
-                    shape.strokeBorder(
-                        LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.85), Color.white.opacity(0.12), Color.white.opacity(0.45)]),
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 1.2)
+                    // Crisp specular rim
+                    shape.strokeBorder(GlassBackground.rimGradient, lineWidth: 1)
                 }
             }
         )
@@ -61,11 +90,23 @@ struct GlassBackground: View {
 }
 
 extension View {
-    /// Wraps a view in a floating glass card with a soft shadow.
+    /// Wraps a view in a floating Liquid Glass card with a soft shadow.
     func liquidGlass(radius: CGFloat, draggable: Bool = false, shadow: CGFloat = 12) -> some View {
         self
             .background(GlassBackground(radius: radius, draggable: draggable))
-            .shadow(color: Color.black.opacity(0.28), radius: shadow, x: 0, y: shadow / 2)
+            .shadow(color: Color.black.opacity(0.10), radius: 2, x: 0, y: 1)               // contact shadow
+            .shadow(color: Color.black.opacity(0.18), radius: shadow * 1.4, x: 0, y: shadow * 0.6) // ambient
+    }
+}
+
+/// Small "pressable glass" bounce, like iOS buttons that squish when touched.
+struct GlassPress: ViewModifier {
+    @State private var hovering = false
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(hovering ? 1.03 : 1.0)
+            .animation(.spring(response: 0.35, dampingFraction: 0.55), value: hovering)
+            .onHover { hovering = $0 }
     }
 }
 
