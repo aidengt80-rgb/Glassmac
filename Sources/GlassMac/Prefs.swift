@@ -57,6 +57,7 @@ final class Prefs: ObservableObject {
     @Published var enabledWidgets: [String] { didSet { d.set(enabledWidgets, forKey: "enabledWidgets") } }
     @Published var wallpaperColors: [Double] { didSet { d.set(wallpaperColors, forKey: "wallpaperColors") } } // r,g,b,r,g,b
     @Published var showDockFolders: Bool { didSet { d.set(showDockFolders, forKey: "showDockFolders") } }
+    @Published var showDockHandle: Bool { didSet { d.set(showDockHandle, forKey: "showDockHandle") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var noteText: String { didSet { d.set(noteText, forKey: "noteText") } }
 
@@ -109,6 +110,7 @@ final class Prefs: ObservableObject {
             "wallpaperColors": [Double](),
             "showDockFolders": true,
             "autoUpdate": true,
+            "showDockHandle": true,
             "noteText": "Click here to type a note ✏️"
         ])
         tint = d.string(forKey: "tint") ?? "clear"
@@ -133,6 +135,7 @@ final class Prefs: ObservableObject {
         wallpaperColors = (d.array(forKey: "wallpaperColors") as? [Double]) ?? []
         showDockFolders = d.bool(forKey: "showDockFolders")
         autoUpdate = d.bool(forKey: "autoUpdate")
+        showDockHandle = d.bool(forKey: "showDockHandle")
         noteText = d.string(forKey: "noteText") ?? ""
     }
 

@@ -4,7 +4,7 @@ import AppKit
 // MARK: - Window layout: glass sidebar + page
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case themes, look, topBar, dock, widgets, extras, about
+    case themes, look, topBar, dock, widgets, extras, help, about
     var id: String { rawValue }
 
     var title: String {
@@ -15,6 +15,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .dock: return "Dock"
         case .widgets: return "Widgets"
         case .extras: return "Shortcuts & Startup"
+        case .help: return "Help"
         case .about: return "About"
         }
     }
@@ -27,6 +28,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .dock: return "dock.rectangle"
         case .widgets: return "square.grid.2x2"
         case .extras: return "keyboard"
+        case .help: return "questionmark.circle"
         case .about: return "info.circle"
         }
     }
@@ -62,6 +64,9 @@ struct SettingsView: View {
             }
         }
         .frame(width: SettingsView.size.width, height: SettingsView.size.height)
+        .onReceive(NotificationCenter.default.publisher(for: .glassMacOpenPage)) { note in
+            if let raw = note.object as? String, let p = SettingsPage(rawValue: raw) { page = p }
+        }
     }
 
     private var sidebar: some View {
@@ -115,6 +120,7 @@ struct SettingsView: View {
         case .dock: DockPage()
         case .widgets: WidgetsPage()
         case .extras: ExtrasPage(onShowWelcome: onShowWelcome)
+        case .help: HelpPage()
         case .about: AboutPage()
         }
     }
@@ -298,6 +304,8 @@ struct DockPage: View {
             SettingsCard {
                 Toggle("Show the glass dock", isOn: $prefs.showDock)
                 Toggle("Auto-hide until the mouse touches the bottom edge", isOn: $prefs.autoHideDock)
+                Toggle("Show a little glass handle where the hidden dock is", isOn: $prefs.showDockHandle)
+                    .disabled(!prefs.autoHideDock)
                 Toggle("Show apps that are open but not pinned", isOn: $prefs.showRunningApps)
                 Toggle("Show Downloads and Trash", isOn: $prefs.showDockFolders)
             }
@@ -424,6 +432,7 @@ struct WidgetToggleTile: View {
 
 extension Notification.Name {
     static let glassMacResetWidgets = Notification.Name("GlassMacResetWidgets")
+    static let glassMacOpenPage = Notification.Name("GlassMacOpenPage")
 }
 
 // MARK: - Shortcuts & startup
@@ -515,6 +524,70 @@ struct UpdatesCard: View {
         case .installing, .checking: return "arrow.triangle.2.circlepath"
         case .failed, .notSetUp: return "exclamationmark.triangle"
         case .idle: return "clock"
+        }
+    }
+}
+
+// MARK: - Help
+
+struct HelpPage: View {
+    @ObservedObject var updater = Updater.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard {
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("VERSION").font(.system(size: 11, weight: .semibold)).opacity(0.55)
+                        Text(AppInfo.version)
+                            .font(.system(size: 44, weight: .bold, design: .rounded))
+                        Text("Build \(AppInfo.build)").font(.system(size: 11)).opacity(0.6)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Text(updater.statusText)
+                            .font(.system(size: 11))
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Check for updates") { updater.check() }
+                    }
+                    .frame(maxWidth: 220, alignment: .trailing)
+                }
+            }
+            SettingsCard("How to") {
+                HelpRow(symbol: "dock.rectangle", text: "Hover the little glass bar at the bottom of the screen, or rest the mouse on the bottom edge, to bring up the dock.")
+                HelpRow(symbol: "menubar.rectangle", text: "Push the mouse to the very top of the screen for Apple's menus (File, Edit…).")
+                HelpRow(symbol: "calendar", text: "Click the time in the glass top bar to open a calendar.")
+                HelpRow(symbol: "keyboard", text: "Press ⌥⌘G to hide or show everything.")
+                HelpRow(symbol: "hand.point.up.left", text: "Right-click a dock icon to keep, remove or quit it. Drag widgets by their glass.")
+                HelpRow(symbol: "arrow.uturn.backward", text: "To undo everything: ✨ menu → Quit and restore Mac's Dock & menu bar.")
+            }
+            SettingsCard("Version history") {
+                ForEach(AppInfo.history) { entry in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(entry.version)
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(GlassBackground(radius: 8))
+                            .frame(width: 52, alignment: .leading)
+                        Text(entry.notes)
+                            .font(.system(size: 12))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct HelpRow: View {
+    let symbol: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol).frame(width: 20)
+            Text(text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

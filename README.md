@@ -2,6 +2,11 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## What's new in 2.5
+
+- **Glass dock handle**: when the dock is hidden, a small glass bar at the bottom of the screen shows where it is, like the bar at the bottom of an iPhone. Hover over it and the dock slides up. You can turn it off in Settings → Dock.
+- **Help page**: shows your version number, build, update status, quick tips and the full version history. Open it from ✨ → Help & Version, or Settings → Help.
+
 ## What's new in 2.0
 
 - **One-click setup**: a welcome screen with a **✨ Make it all glass** button. It hides Apple's Dock and grey menu bar and puts the glass ones in their place. Open it again any time from ✨ → Welcome & Quick Setup.

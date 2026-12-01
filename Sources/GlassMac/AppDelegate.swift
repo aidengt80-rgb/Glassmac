@@ -29,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var topBarLeftAt: Date?
     private var dockLeftAt: Date?
     private var dockEdgeSince: Date?
+    private var dockHandle: GlassPanel?
+    private var dockHandleShown = false
     private var mouseTimer: Timer?
     private var versionBadge: GlassPanel?
     private var badgeShown = false
@@ -113,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "GlassMac Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Welcome & Quick Setup…", action: #selector(showWelcome), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Help & Version \(AppInfo.version)…", action: #selector(openHelp), keyEquivalent: "").target = self
         menu.addItem(.separator())
         focusItem = menu.addItem(withTitle: "Hide Everything   ⌥⌘G", action: #selector(toggleFocus), keyEquivalent: "")
         focusItem.target = self
@@ -155,6 +158,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func openHelp() {
+        openSettings()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            NotificationCenter.default.post(name: .glassMacOpenPage, object: SettingsPage.help.rawValue)
+        }
     }
 
     @objc func showWelcome() {
@@ -300,6 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard prefs.showDock, !focusHidden, let screen = mainScreen else {
             dock?.orderOut(nil)
             dock = nil
+            updateDockHandle(animated: false)
             return
         }
         if dock == nil {
@@ -314,6 +325,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dockShownFrame = frame
         if let panel = dock { place(panel, shown: frame, hidden: dockHiddenFrame(frame, screen),
                                     visible: !prefs.autoHideDock || dockRevealed, animated: false) }
+        updateDockHandle(animated: false)
+    }
+
+    // MARK: Dock handle (the little glass bar that marks where the hidden dock is)
+
+    private var dockHandleFrame: NSRect {
+        guard let screen = mainScreen else { return .zero }
+        let size = DockHandleView.windowSize
+        return NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.minY, width: size.width, height: size.height)
+    }
+
+    private func updateDockHandle(animated: Bool = true) {
+        let wanted = dock != nil && prefs.autoHideDock && prefs.showDockHandle && !dockRevealed && !focusHidden
+        if dockHandle == nil {
+            let panel = GlassPanel(level: .floating)
+            panel.ignoresMouseEvents = true      // hovering is detected by the mouse watcher, clicks pass through
+            panel.contentView = NSHostingView(rootView: DockHandleView())
+            panel.alphaValue = 0
+            dockHandle = panel
+        }
+        guard let panel = dockHandle else { return }
+        panel.setFrame(dockHandleFrame, display: true)
+        panel.orderFrontRegardless()
+        guard wanted != dockHandleShown || !animated else { return }
+        dockHandleShown = wanted
+        if animated {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = wanted ? 0.35 : 0.15
+                panel.animator().alphaValue = wanted ? 1 : 0
+            }
+        } else {
+            panel.alphaValue = wanted ? 1 : 0
+        }
     }
 
     // MARK: Auto-hide
@@ -400,11 +444,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                   width: dockShownFrame.width - 48,
                                   height: size * (prefs.dockMagnify ? DockView.magnification : 1) + 40)
             let over = dockZone.contains(mouse)
-            if dwelled || (dockRevealed && (over || atEdge)) {
+            // Hovering the little glass handle brings the dock up straight away.
+            let onHandle = dockHandleShown && dockHandleFrame.insetBy(dx: -10, dy: 0).contains(mouse)
+            if dwelled || onHandle || (dockRevealed && (over || atEdge)) {
                 dockLeftAt = nil
                 if !dockRevealed {
                     dockRevealed = true
                     place(panel, shown: dockShownFrame, hidden: dockHiddenFrame(dockShownFrame, screen), visible: true, animated: true)
+                    updateDockHandle()
                 }
             } else if dockRevealed {
                 if dockLeftAt == nil { dockLeftAt = Date() }
@@ -412,6 +459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     dockRevealed = false
                     dockLeftAt = nil
                     place(panel, shown: dockShownFrame, hidden: dockHiddenFrame(dockShownFrame, screen), visible: false, animated: true)
+                    updateDockHandle()
                 }
             }
         }

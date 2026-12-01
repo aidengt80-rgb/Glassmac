@@ -1,12 +1,28 @@
 import SwiftUI
 
+struct VersionNote: Identifiable {
+    let version: String
+    let notes: String
+    var id: String { version }
+}
+
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "2.1"
+    static let fallbackVersion = "2.5"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion
     }
+
+    /// Version history shown in Help (newest first).
+    static let history: [VersionNote] = [
+        VersionNote(version: "2.5", notes: "Glass dock handle at the bottom of the screen, Help page with version info and history"),
+        VersionNote(version: "2.1", notes: "Calmer dock that waits for the mouse, self-updating, Apple's Dock stays hidden"),
+        VersionNote(version: "2.0", notes: "One-click setup, 8 themes, glass settings window, Downloads & Trash, ⌥⌘G, new widgets"),
+        VersionNote(version: "1.2", notes: "iOS-style Liquid Glass and the corner version tag"),
+        VersionNote(version: "1.1", notes: "Auto-hiding top bar and dock"),
+        VersionNote(version: "1.0", notes: "First release: glass top bar, dock and desktop widgets")
+    ]
 
     static var build: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "dev"
@@ -51,5 +67,24 @@ struct ToastView: View {
         .liquidGlass(radius: 20, shadow: 8)
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The small glass bar at the bottom of the screen that shows where the hidden dock is
+/// (like the home indicator on an iPhone). Hover it and the dock slides up.
+struct DockHandleView: View {
+    static let windowSize = CGSize(width: 190, height: 18)
+    @ObservedObject var prefs = Prefs.shared
+
+    var body: some View {
+        Capsule()
+            .fill(Color.white.opacity(0.35))
+            .background(VisualEffect(material: .hudWindow).clipShape(Capsule()))
+            .overlay(Capsule().strokeBorder(GlassBackground.rimGradient, lineWidth: 0.8))
+            .overlay(Capsule().fill(prefs.tintAccent.opacity(prefs.glassTint == .clear ? 0 : 0.35)))
+            .frame(width: 130, height: 5)
+            .shadow(color: Color.black.opacity(0.35), radius: 3, x: 0, y: 1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .offset(y: -1)
     }
 }
