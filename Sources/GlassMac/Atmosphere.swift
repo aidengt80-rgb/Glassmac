@@ -132,36 +132,38 @@ final class MusicLevel: ObservableObject {
 
 // MARK: - Lighting layers
 
-/// Everything that glows: the lamp beam with floating dust, light spilling on the wood around the
+/// Everything that glows: the lamp beam with floating dust, light pooling around the
 /// record, a breathing room glow, and a colour wash whenever a new album cover arrives.
 struct AtmosphereView: View {
     @ObservedObject var media = MediaController.shared
     @ObservedObject var music = MusicLevel.shared
+    @ObservedObject var theme = AlbumTheme.shared
     @State private var wash: Double = 0
     @State private var washColor: Color = .clear
 
     var body: some View {
-        let c1: Color = media.artworkColors.first ?? Color(red: 1, green: 0.62, blue: 0.3)
-        let c2: Color = media.artworkColors.count > 1 ? media.artworkColors[1] : Color(red: 0.9, green: 0.35, blue: 0.25)
+        let c1: Color = theme.accent
+        let c2: Color = theme.light
         let lvl: Double = music.level
         return ZStack {
-            // Light pooling on the wood around the turntable, pulsing with the music.
+            // Light pooling around the turntable, pulsing with the music.
             RadialGradient(gradient: Gradient(colors: [c1.opacity(0.18 + 0.32 * lvl), Color.clear]),
                            center: UnitPoint(x: 0.56, y: 0.52), startRadius: 60, endRadius: 520 + CGFloat(lvl) * 160)
             // Second colour from the opposite side.
             RadialGradient(gradient: Gradient(colors: [c2.opacity(0.10 + 0.25 * music.beat), Color.clear]),
                            center: UnitPoint(x: 0.95, y: 0.95), startRadius: 0, endRadius: 650)
-            LampBeam(color: c1, level: lvl)
+            LampBeam(color: c1, lamp: theme.light, level: lvl)
             DustMotes(time: music.time, level: lvl, color: c1)
             // Colour wash on track change.
             washColor.opacity(wash)
         }
         .allowsHitTesting(false)
-        .onReceive(media.$artworkColors) { colors in
-            guard let c = colors.first else { return }
-            washColor = c
-            wash = 0.28
-            withAnimation(.easeOut(duration: 1.8)) { wash = 0 }
+        .onReceive(theme.$version) { _ in
+            DispatchQueue.main.async {
+                washColor = theme.accent
+                wash = 0.22
+                withAnimation(.easeOut(duration: 1.8)) { wash = 0 }
+            }
         }
     }
 }
@@ -169,11 +171,12 @@ struct AtmosphereView: View {
 /// A soft cone of lamp light from the top left.
 struct LampBeam: View {
     let color: Color
+    var lamp: Color = Color(red: 1, green: 0.88, blue: 0.65)
     let level: Double
 
     var body: some View {
         BeamShape()
-            .fill(LinearGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.88, blue: 0.65).opacity(0.10 + 0.08 * level),
+            .fill(LinearGradient(gradient: Gradient(colors: [lamp.opacity(0.10 + 0.08 * level),
                                                             color.opacity(0.05), Color.clear]),
                                  startPoint: .top, endPoint: .bottom))
             .blur(radius: 40)
@@ -270,26 +273,27 @@ struct VUMeter: View {
     let value: Double
     let label: String
     let width: CGFloat
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
         let h: CGFloat = width * 0.62
-        let face = LinearGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.93, blue: 0.75), Color(red: 0.93, green: 0.8, blue: 0.55)]),
+        let face = LinearGradient(gradient: Gradient(colors: [Color(white: 1), Color(white: 0.86)]),
                                   startPoint: .top, endPoint: .bottom)
         let angle: Double = -50 + value * 100
         return ZStack {
-            RoundedRectangle(cornerRadius: 6).fill(Color(red: 0.35, green: 0.22, blue: 0.1))
-            RoundedRectangle(cornerRadius: 4).fill(face).padding(3)
-                // Backlight that warms up with the music.
-                .overlay(RoundedRectangle(cornerRadius: 4).fill(Color.orange.opacity(0.15 * value)).padding(3))
+            RoundedRectangle(cornerRadius: 6).fill(theme.deep)
+            RoundedRectangle(cornerRadius: 4).fill(face).colorMultiply(theme.light).padding(3)
+                // Backlight in the album's accent, brightening with the music.
+                .overlay(RoundedRectangle(cornerRadius: 4).fill(theme.accent.opacity(0.08 + 0.22 * value)).padding(3))
             // Scale.
             ForEach(0..<11) { i in
                 VUTick(index: i, width: width)
             }
             Text("VU").font(.system(size: width * 0.09, weight: .bold, design: .serif))
-                .foregroundColor(Color(red: 0.3, green: 0.18, blue: 0.08))
+                .foregroundColor(theme.ink)
                 .offset(y: h * 0.12)
             Text(label).font(.system(size: width * 0.07, weight: .bold, design: .serif))
-                .foregroundColor(Color(red: 0.3, green: 0.18, blue: 0.08).opacity(0.6))
+                .foregroundColor(theme.ink.opacity(0.6))
                 .offset(x: -width * 0.38, y: h * 0.3)
             // Needle.
             Capsule().fill(Color(white: 0.1))
@@ -346,18 +350,28 @@ final class TouchBarLightView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 560, height: 30) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 30) }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         timer?.invalidate()
-        guard window != nil else { return }
+        guard window != nil else {
+            TouchBarController.log("Light view left the Touch Bar")
+            return
+        }
+        let w: Int = Int(bounds.width)
+        let h: Int = Int(bounds.height)
+        let playing: String = MediaController.shared.isPlaying ? "yes" : "no"
+        TouchBarController.log("Light view is on the Touch Bar, size \(w)x\(h), music playing: \(playing)")
         let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in self?.draw() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
 
+    private var idleClock: Double = 0
+
     private func draw() {
+        idleClock += 1.0 / 30.0
         let music = MusicLevel.shared
         let colors: [NSColor] = TouchBarLightView.palette()
         let w: CGFloat = bounds.width / CGFloat(TouchBarLightView.count)
@@ -368,7 +382,10 @@ final class TouchBarLightView: NSView {
             // A wave that travels across, lifted by the music level and flashed by the beat.
             let centre: Double = abs(Double(i) - Double(TouchBarLightView.count) / 2) / Double(TouchBarLightView.count)
             let wave: Double = 0.5 + 0.5 * sin(music.time * 3 + Double(i) * 0.45)
-            let v: Double = min(1, music.level * (0.55 + 0.45 * wave) + music.beat * (0.6 - centre))
+            var v: Double = min(1, music.level * (0.55 + 0.45 * wave) + music.beat * (0.6 - centre))
+            // Paused or quiet: a slow, gentle shimmer so the bar never looks dead.
+            let idle: Double = 0.18 + 0.14 * (0.5 + 0.5 * sin(idleClock * 1.4 + Double(i) * 0.3))
+            v = max(v, idle)
             let barH: CGFloat = max(2, h * CGFloat(v))
             b.frame = CGRect(x: CGFloat(i) * w + 1, y: (h - barH) / 2, width: w - 2, height: barH)
             let c: NSColor = colors[i * colors.count / TouchBarLightView.count]
@@ -379,9 +396,7 @@ final class TouchBarLightView: NSView {
 
     /// The album's colours (or warm amber), blended across the bar.
     static func palette() -> [NSColor] {
-        let art: [Color] = MediaController.shared.artworkColors
-        var base: [NSColor] = []
-        for c in art { base.append(NSColor(c)) }
+        var base: [NSColor] = AlbumTheme.shared.nsColors
         if base.isEmpty {
             base = [NSColor(red: 1, green: 0.55, blue: 0.2, alpha: 1), NSColor(red: 1, green: 0.8, blue: 0.4, alpha: 1)]
         }
@@ -407,7 +422,7 @@ struct AtmosphereSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Atmospheric lighting (lamp beam, dust, light on the wood)", isOn: $prefs.vinylAtmosphere)
+            Toggle("Atmospheric lighting (lamp beam, dust, light pooling round the turntable)", isOn: $prefs.vinylAtmosphere)
             Picker("Lights follow", selection: $prefs.vinylLevelSource) {
                 Text("A simulated beat").tag("beat")
                 Text("Real loudness (mic)").tag("mic")

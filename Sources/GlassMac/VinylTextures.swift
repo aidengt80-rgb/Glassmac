@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// High-detail textures for Vinyl Mode, painted pixel by pixel once (in the background) and reused.
-/// Figured walnut, a grooved record with track gaps and dust, and felt for the slipmat.
+/// A grooved record with track gaps and dust, and felt for the slipmat. (Wood is no longer used:
+/// Vinyl Mode takes its surfaces from the album cover, see AlbumTheme.)
 final class VinylTextures: ObservableObject {
     static let shared = VinylTextures()
 
@@ -16,14 +17,10 @@ final class VinylTextures: ObservableObject {
         guard !started else { return }
         started = true
         DispatchQueue.global(qos: .userInitiated).async {
-            let w = VinylTextures.makeWood(width: 1600, height: 1200, seed: 7, dark: false)
-            DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.6)) { self.wood = w } }
             let r = VinylTextures.makeRecord(size: 1400, seed: 3)
             DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.6)) { self.record = r } }
             let f = VinylTextures.makeFelt(size: 512, seed: 11)
             DispatchQueue.main.async { self.felt = f }
-            let d = VinylTextures.makeWood(width: 1400, height: 900, seed: 21, dark: true)
-            DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.8)) { self.darkWood = d } }
         }
     }
 

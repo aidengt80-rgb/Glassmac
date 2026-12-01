@@ -120,6 +120,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.toggleFocus()
         }
 
+        // If GlassMac quit during Vinyl Mode, put the glass back how it was.
+        if let previous = UserDefaults.standard.string(forKey: "tintBeforeVinyl") {
+            if let colours = UserDefaults.standard.array(forKey: "wallpaperColorsBeforeVinyl") as? [Double] { prefs.wallpaperColors = colours }
+            prefs.tint = previous
+            UserDefaults.standard.removeObject(forKey: "tintBeforeVinyl")
+            UserDefaults.standard.removeObject(forKey: "wallpaperColorsBeforeVinyl")
+        }
         if prefs.glassTint == .wallpaper { WallpaperColors.refresh(prefs) }
         MacTweaks.reapplyIfNeeded()   // keep Apple's Dock tucked away if you chose to hide it
 
@@ -131,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            guard let self = self, self.prefs.glassTint == .wallpaper else { return }
+            guard let self = self, self.prefs.glassTint == .wallpaper, !VinylMode.shared.isOn else { return }
             WallpaperColors.refresh(self.prefs)
         }
 

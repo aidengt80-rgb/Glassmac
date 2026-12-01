@@ -3,8 +3,8 @@ import AppKit
 
 // MARK: - Vinyl Mode: your whole Mac becomes a record player
 
-/// Turns the desktop into a turntable: a walnut plinth, a spinning record with your album art as the
-/// label, a tonearm that drops when the music plays, warm room light, film grain and soft crackle.
+/// Turns the desktop into a turntable made from your album cover: every surface, light and knob takes
+/// its colour from the art, the record spins with the cover as its label, the tonearm drops on play.
 final class VinylMode: ObservableObject {
     static let shared = VinylMode()
 
@@ -25,11 +25,14 @@ final class VinylMode: ObservableObject {
         isOn = true
         let prefs = Prefs.shared
 
-        // Warm walnut and brass glass while the record plays.
-        if prefs.vinylWalnutTheme && prefs.tint != GlassTint.walnut.rawValue {
+        // The glass takes the album's colours while the record plays.
+        if prefs.vinylWalnutTheme && UserDefaults.standard.string(forKey: "tintBeforeVinyl") == nil {
             UserDefaults.standard.set(prefs.tint, forKey: "tintBeforeVinyl")
-            prefs.tint = GlassTint.walnut.rawValue
+            UserDefaults.standard.set(prefs.wallpaperColors, forKey: "wallpaperColorsBeforeVinyl")
+            prefs.tint = GlassTint.wallpaper.rawValue
         }
+        AlbumTheme.shared.update()
+        AlbumTheme.shared.tintGlass()
 
         // The turntable sits on the desktop, behind your windows and widgets.
         let s = GlassPanel(level: .desktopWidget)
@@ -80,8 +83,12 @@ final class VinylMode: ObservableObject {
         TouchBarController.shared.dismissLightShow()
         Crackle.shared.update()
         if let previous = UserDefaults.standard.string(forKey: "tintBeforeVinyl") {
+            if let colours = UserDefaults.standard.array(forKey: "wallpaperColorsBeforeVinyl") as? [Double] {
+                Prefs.shared.wallpaperColors = colours
+            }
             Prefs.shared.tint = previous
             UserDefaults.standard.removeObject(forKey: "tintBeforeVinyl")
+            UserDefaults.standard.removeObject(forKey: "wallpaperColorsBeforeVinyl")
         }
     }
 
@@ -167,12 +174,13 @@ struct TurntableScene: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var media = MediaController.shared
     @ObservedObject var textures = VinylTextures.shared
+    @ObservedObject var theme = AlbumTheme.shared
     var onExit: () -> Void
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                RoomBackdrop(colors: media.artworkColors)
+                RoomBackdrop()
                 TurntableView(size: TurntableScene.plinthSize(for: geo.size), onPowerOff: onExit)
                     .position(x: geo.size.width * 0.58, y: geo.size.height * 0.52)
                 SleeveCard()
@@ -184,7 +192,10 @@ struct TurntableScene: View {
             }
         }
         .colorScheme(.dark)
-        .onAppear { textures.prepare() }
+        .onAppear {
+            textures.prepare()
+            theme.update()
+        }
     }
 
     static func plinthSize(for screen: CGSize) -> CGSize {
@@ -193,41 +204,39 @@ struct TurntableScene: View {
     }
 }
 
-/// A dim, lamp-lit room with dark walnut panelling, lit by the album's colours.
+/// The room: the album cover, blurred and stretched across the screen, deepened at the edges and
+/// lit around the turntable in the cover's accent colour. Cross-fades on every new track.
 struct RoomBackdrop: View {
-    let colors: [Color]
-    @ObservedObject var textures = VinylTextures.shared
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
-        let glow: Color = colors.first ?? Color(red: 0.9, green: 0.55, blue: 0.3)
-        let glow2: Color = colors.count > 1 ? colors[1] : Color(red: 0.6, green: 0.3, blue: 0.2)
-        return ZStack {
-            Color(red: 0.08, green: 0.05, blue: 0.03)
-            if let wood = textures.darkWood {
-                Image(nsImage: wood).resizable().interpolation(.high)
+        GeometryReader { geo in
+            ZStack {
+                Rectangle().fill(theme.deep)
+                CoverLayer(image: theme.room, version: theme.version)
+                    .frame(width: geo.size.width * 1.15, height: geo.size.height * 1.15)
                     .opacity(0.9)
-                    .transition(.opacity)
+                // Deeper towards the floor, so the turntable stands out.
+                ColorFade(color: theme.deep.opacity(0.85), from: .top, to: .bottom)
+                ColorPool(color: theme.accent.opacity(0.30), center: UnitPoint(x: 0.58, y: 0.48), endRadius: geo.size.width * 0.45)
+                ColorPool(color: theme.mid.opacity(0.45), center: UnitPoint(x: 0.12, y: 0.85), endRadius: geo.size.width * 0.35)
+                ColorPool(color: theme.light.opacity(0.10), center: UnitPoint(x: 0.2, y: 0.0), endRadius: geo.size.width * 0.6)
+                RadialGradient(gradient: Gradient(colors: [Color.clear, Color.black.opacity(0.65)]),
+                               center: .center, startRadius: geo.size.width * 0.2, endRadius: geo.size.width * 0.75)
             }
-            RadialGradient(gradient: Gradient(colors: [glow.opacity(0.38), Color.clear]),
-                           center: UnitPoint(x: 0.58, y: 0.45), startRadius: 10, endRadius: 760)
-            RadialGradient(gradient: Gradient(colors: [glow2.opacity(0.22), Color.clear]),
-                           center: UnitPoint(x: 0.15, y: 0.8), startRadius: 10, endRadius: 520)
-            // Warm lamp from the top left.
-            RadialGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.78, blue: 0.5).opacity(0.14), Color.clear]),
-                           center: UnitPoint(x: 0.2, y: 0.0), startRadius: 0, endRadius: 900)
-            RadialGradient(gradient: Gradient(colors: [Color.clear, Color.black.opacity(0.7)]),
-                           center: .center, startRadius: 280, endRadius: 1100)
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
-        .animation(.easeInOut(duration: 1.5), value: colors.count)
     }
 }
 
-/// The turntable: walnut plinth, brushed platter, felt mat, record, tonearm and brass controls.
+/// The turntable: a plinth lacquered with the cover, a tinted platter and mat, the record, tonearm and knobs.
 struct TurntableView: View {
     @ObservedObject var prefs = Prefs.shared
     let size: CGSize
     var onPowerOff: () -> Void
     @ObservedObject var media = MediaController.shared
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
         let r: CGFloat = size.height * 0.42
@@ -252,7 +261,7 @@ struct TurntableView: View {
             Text("GLASSMAC")
                 .font(.system(size: 11, weight: .bold, design: .serif))
                 .kerning(4)
-                .foregroundColor(Color(red: 0.95, green: 0.82, blue: 0.55).opacity(0.85))
+                .foregroundColor(theme.light.opacity(0.85))
                 .shadow(color: Color.black.opacity(0.6), radius: 0.5, x: 0, y: 1)
                 .position(x: size.width * 0.1, y: size.height * 0.16)
             controls
@@ -275,27 +284,33 @@ struct TurntableView: View {
     }
 }
 
-/// Walnut plinth with a bevelled, oiled edge, a recessed top panel and little feet.
+/// The plinth, lacquered with the album cover: a softly blurred print of the art under a deep
+/// glaze of its own colours, a gloss along the top, a bevelled edge and little feet.
 struct Plinth: View {
     let size: CGSize
-    @ObservedObject var textures = VinylTextures.shared
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         let edgeLight = LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.45), Color.white.opacity(0.05), Color.black.opacity(0.5)]),
                                        startPoint: .top, endPoint: .bottom)
         return ZStack {
-            shape.fill(Color(red: 0.30, green: 0.17, blue: 0.08))
-            if let wood = textures.wood {
-                Image(nsImage: wood).resizable().interpolation(.high)
-                    .clipShape(shape)
-                    .transition(.opacity)
-            }
-            // Oiled finish: a soft highlight along the top and shade at the bottom.
-            shape.fill(LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.25)]),
+            shape.fill(theme.mid)
+            CoverLayer(image: theme.surface, version: theme.version)
+                .frame(width: size.width, height: size.height)
+                .opacity(0.75)
+                .clipShape(shape)
+            // Glaze: the cover's own deep colour pooling towards the bottom.
+            ColorFade(color: theme.deep.opacity(0.7), from: .top, to: .bottom).clipShape(shape)
+            ColorPool(color: theme.accent.opacity(0.18), center: UnitPoint(x: 0.42, y: 0.5), endRadius: size.width * 0.5).clipShape(shape)
+            // Lacquer: a soft highlight along the top and a mirror streak.
+            shape.fill(LinearGradient(gradient: Gradient(colors: [Color.white.opacity(0.16), Color.clear, Color.black.opacity(0.25)]),
                                       startPoint: .top, endPoint: .bottom))
-            // Bevelled edge.
+            shape.fill(LinearGradient(gradient: Gradient(colors: [Color.clear, Color.white.opacity(0.07), Color.clear]),
+                                      startPoint: UnitPoint(x: 0.1, y: 0), endPoint: UnitPoint(x: 0.6, y: 1)))
+            // Bevelled edge, catching the album's light.
             shape.strokeBorder(edgeLight, lineWidth: 2)
+            shape.strokeBorder(theme.light.opacity(0.18), lineWidth: 1)
             shape.inset(by: 6).strokeBorder(Color.black.opacity(0.25), lineWidth: 1)
         }
         .frame(width: size.width, height: size.height)
@@ -330,11 +345,12 @@ struct PlinthFoot: View {
     }
 }
 
-/// Brushed aluminium platter with strobe dots on its rim and a felt mat on top.
+/// Brushed metal platter tinted by the album, with strobe dots on its rim and a coloured felt mat.
 struct PlatterView: View {
     let radius: CGFloat
     @ObservedObject var spinner = VinylMode.shared.spinner
     @ObservedObject var textures = VinylTextures.shared
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
         let d: CGFloat = radius * 2.12
@@ -342,7 +358,7 @@ struct PlatterView: View {
                                                                  Color(white: 0.80), Color(white: 0.55), Color(white: 0.78)]),
                                       center: .center)
         return ZStack {
-            Circle().fill(brushed)
+            Circle().fill(brushed).colorMultiply(theme.metal)
             // Strobe dots, which seem to stand still at exactly the right speed.
             ForEach(0..<90) { i in
                 StrobeDot(index: i, radius: radius)
@@ -360,11 +376,14 @@ struct PlatterView: View {
         .shadow(color: Color.black.opacity(0.55), radius: 14, x: 0, y: 10)
     }
 
-    @ViewBuilder private var felt: some View {
-        if let f = textures.felt {
-            Image(nsImage: f).resizable(resizingMode: .tile)
-        } else {
-            Color(white: 0.1)
+    private var felt: some View {
+        ZStack {
+            Rectangle().fill(theme.deep)
+            if let f = textures.felt {
+                Image(nsImage: f).resizable(resizingMode: .tile)
+                    .blendMode(.screen)
+                    .opacity(0.45)
+            }
         }
     }
 }
@@ -389,6 +408,7 @@ struct RecordView: View {
     @ObservedObject var spinner = VinylMode.shared.spinner
     @ObservedObject var media = MediaController.shared
     @ObservedObject var textures = VinylTextures.shared
+    @ObservedObject var theme = AlbumTheme.shared
     @State private var lastDragAngle: Double?
     @State private var scrubbed: Double = 0
 
@@ -408,6 +428,8 @@ struct RecordView: View {
             if let rec = textures.record {
                 Image(nsImage: rec).resizable().interpolation(.high)
             }
+            // Coloured vinyl: the grooves pick up a little of the cover.
+            Circle().fill(theme.mid).opacity(0.22).blendMode(.screen)
             artwork
                 .frame(width: label, height: label)
                 .clipShape(Circle())
@@ -439,7 +461,7 @@ struct RecordView: View {
             Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
         } else {
             ZStack {
-                Color(red: 0.85, green: 0.25, blue: 0.2)
+                Rectangle().fill(theme.accent)
                 Text("GlassMac").font(.system(size: radius * 0.08, weight: .bold, design: .serif)).foregroundColor(.white)
             }
         }
@@ -514,6 +536,7 @@ struct ArmRest: View {
 struct Tonearm: View {
     let radius: CGFloat
     let playing: Bool
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
         let length: CGFloat = radius * 1.34
@@ -521,6 +544,7 @@ struct Tonearm: View {
         let angle: Double = playing ? 25 : 1
         return ZStack {
             arm(length: length)
+                .colorMultiply(theme.metal)
                 .rotationEffect(.degrees(angle))
                 // Lifted arm casts a longer, softer shadow.
                 .shadow(color: Color.black.opacity(0.55), radius: playing ? 3 : 10, x: playing ? 2 : 6, y: playing ? 3 : 12)
@@ -552,12 +576,11 @@ struct Tonearm: View {
 
     private var pivotBase: some View {
         let d: CGFloat = radius * 0.2
-        let brass = RadialGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.9, blue: 0.65), Color(red: 0.72, green: 0.52, blue: 0.24),
-                                                              Color(red: 0.42, green: 0.28, blue: 0.1)]),
+        let brass = RadialGradient(gradient: Gradient(colors: [Color(white: 1), Color(white: 0.66), Color(white: 0.3)]),
                                    center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: d * 0.6)
         return ZStack {
             Circle().fill(Color.black.opacity(0.5)).frame(width: d * 1.25, height: d * 1.25).blur(radius: 3)
-            Circle().fill(brass)
+            Circle().fill(brass).colorMultiply(theme.metal)
             Circle().strokeBorder(Color.black.opacity(0.35), lineWidth: 1)
             Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8).padding(d * 0.18)
             Circle().fill(Color(white: 0.15)).frame(width: d * 0.32, height: d * 0.32)
@@ -628,12 +651,12 @@ struct Headshell: View {
 struct PowerKnob: View {
     var onOff: () -> Void
     @ObservedObject var media = MediaController.shared
+    @ObservedObject var theme = AlbumTheme.shared
     @State private var turned = false
 
     var body: some View {
         let d: CGFloat = 46
-        let brass = RadialGradient(gradient: Gradient(colors: [Color(red: 1, green: 0.9, blue: 0.65), Color(red: 0.75, green: 0.55, blue: 0.26),
-                                                              Color(red: 0.45, green: 0.3, blue: 0.12)]),
+        let brass = RadialGradient(gradient: Gradient(colors: [Color(white: 1), Color(white: 0.7), Color(white: 0.36)]),
                                    center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 34)
         return VStack(spacing: 6) {
             ZStack {
@@ -642,21 +665,22 @@ struct PowerKnob: View {
                     KnurlTick(index: i, diameter: d)
                 }
                 Circle().fill(brass).padding(7)
-                Capsule().fill(Color(red: 0.25, green: 0.15, blue: 0.05)).frame(width: 3, height: 12).offset(y: -9)
+                Capsule().fill(Color.black.opacity(0.6)).frame(width: 3, height: 12).offset(y: -9)
             }
             .frame(width: d, height: d)
+            .colorMultiply(theme.metal)
             .rotationEffect(.degrees(turned ? -100 : 0))
             .animation(.spring(response: 0.35, dampingFraction: 0.6), value: turned)
             .shadow(color: Color.black.opacity(0.5), radius: 5, x: 0, y: 4)
             HStack(spacing: 5) {
                 Circle()
-                    .fill(Color(red: 1, green: 0.55, blue: 0.15))
+                    .fill(theme.accent)
                     .frame(width: 6, height: 6)
-                    .shadow(color: Color.orange.opacity(media.isPlaying ? 0.9 : 0), radius: 4)
+                    .shadow(color: theme.accent.opacity(media.isPlaying ? 0.9 : 0), radius: 4)
                     .opacity(turned ? 0.2 : 1)
                 Text("POWER").font(.system(size: 9, weight: .bold, design: .serif)).kerning(2)
             }
-            .foregroundColor(Color(red: 0.95, green: 0.82, blue: 0.55))
+            .foregroundColor(theme.light)
         }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -682,6 +706,7 @@ struct KnurlTick: View {
 /// 33 / 45 speed buttons (just for the feel; your music plays at its own speed).
 struct SpeedButtons: View {
     @State private var fast = false
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
         HStack(spacing: 8) {
@@ -691,8 +716,8 @@ struct SpeedButtons: View {
     }
 
     private func speed(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
-        let fill: Color = on ? Color(red: 0.95, green: 0.8, blue: 0.5) : Color(red: 0.35, green: 0.22, blue: 0.1)
-        let text: Color = on ? Color(red: 0.25, green: 0.15, blue: 0.05) : Color(red: 0.9, green: 0.75, blue: 0.5)
+        let fill: Color = on ? theme.accent : theme.deep.opacity(0.8)
+        let text: Color = on ? theme.ink : theme.light
         return Text(label)
             .font(.system(size: 10, weight: .bold, design: .serif))
             .foregroundColor(text)
@@ -708,19 +733,20 @@ struct BrassKnob: View {
     let symbol: String
     var big: Bool = false
     let action: () -> Void
+    @ObservedObject var theme = AlbumTheme.shared
     @State private var pressed = false
 
     var body: some View {
         let d: CGFloat = big ? 54 : 40
         return ZStack {
             Circle()
-                .fill(LinearGradient(gradient: Gradient(colors: [Color(red: 0.98, green: 0.85, blue: 0.55),
-                                                                Color(red: 0.70, green: 0.50, blue: 0.22)]),
+                .fill(LinearGradient(gradient: Gradient(colors: [Color(white: 1), Color(white: 0.68)]),
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+                .colorMultiply(theme.metal)
             Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 1)
             Image(systemName: symbol)
                 .font(.system(size: big ? 18 : 13, weight: .bold))
-                .foregroundColor(Color(red: 0.25, green: 0.15, blue: 0.05))
+                .foregroundColor(theme.ink)
         }
         .frame(width: d, height: d)
         .shadow(color: Color.black.opacity(0.45), radius: 6, x: 0, y: 4)
@@ -737,6 +763,7 @@ struct BrassKnob: View {
 /// Track info, styled like a record sleeve.
 struct SleeveCard: View {
     @ObservedObject var media = MediaController.shared
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -753,7 +780,7 @@ struct SleeveCard: View {
             }
             if media.hasTrack { Scrubber().frame(width: 240) }
         }
-        .foregroundColor(Color(red: 0.98, green: 0.93, blue: 0.84))
+        .foregroundColor(theme.light)
         .frame(width: 260, alignment: .leading)
     }
 
@@ -771,6 +798,7 @@ struct SleeveCard: View {
         }
         .frame(width: 240, height: 240)
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .shadow(color: theme.accent.opacity(0.35), radius: 40, x: 0, y: 0)
         .shadow(color: Color.black.opacity(0.6), radius: 22, x: 0, y: 16)
         .rotationEffect(.degrees(-2.5))
     }
@@ -780,11 +808,12 @@ struct SleeveCard: View {
 struct RoomGlowView: View {
     @ObservedObject var media = MediaController.shared
     @ObservedObject var music = MusicLevel.shared
+    @ObservedObject var theme = AlbumTheme.shared
 
     var body: some View {
-        let tint: Color = media.artworkColors.first ?? Color(red: 1.0, green: 0.6, blue: 0.3)
+        let tint: Color = theme.accent
         return ZStack {
-            Color(red: 1.0, green: 0.62, blue: 0.3).opacity(0.06)
+            Rectangle().fill(theme.accent.opacity(0.05))
             // The edges of the screen breathe with the music.
             RadialGradient(gradient: Gradient(colors: [Color.clear, tint.opacity(0.12 + 0.16 * music.level)]),
                            center: .center, startRadius: 250, endRadius: 1000)
@@ -904,14 +933,14 @@ struct VinylSettings: View {
                     .buttonStyle(GlassButtonStyle(prominent: true))
                 Text("or press ⌃⌥R anywhere").font(.system(size: 11)).foregroundColor(.secondary)
             }
-            Hint("Your desktop becomes a turntable. The record spins with the music, the tonearm drops when you press play, and you can drag the record to scrub.")
+            Hint("Your desktop becomes a turntable made from your album cover: every surface, light and knob takes its colours from the art and changes with each song. The record spins with the music, the tonearm drops when you press play, and you can drag the record to scrub.")
             Toggle("Crackle sound while music plays", isOn: $prefs.vinylCrackle)
             if prefs.vinylCrackle {
                 LabeledSlider(label: "Crackle volume", left: "Faint", right: "Loud", value: $prefs.vinylCrackleVolume, range: 0.05...1)
             }
             Toggle("Warm lamp light over the whole screen", isOn: $prefs.vinylRoomGlow)
             AtmosphereSettings()
-            Toggle("Switch the glass to walnut and brass", isOn: $prefs.vinylWalnutTheme)
+            Toggle("Tint the glass with the album's colours", isOn: $prefs.vinylWalnutTheme)
             Toggle("Show the turntable full screen when I'm away", isOn: $prefs.vinylIdleScreen)
             if prefs.vinylIdleScreen {
                 Stepper("After \(Int(prefs.vinylIdleMinutes)) minutes of no mouse or keys", value: $prefs.vinylIdleMinutes, in: 1...30)

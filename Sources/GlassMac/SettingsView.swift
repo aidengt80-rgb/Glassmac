@@ -1006,6 +1006,14 @@ struct TouchBarSettings: View {
             if !TouchBarController.shared.isSupported {
                 Hint("This Mac doesn't have a Touch Bar, or macOS didn't allow the button.")
             }
+            HStack {
+                Button("Test the light show") { TouchBarController.shared.testLightShow() }
+                Button("Open the Touch Bar log") {
+                    TouchBarController.log("Log opened from Settings")
+                    NSWorkspace.shared.open(TouchBarController.logURL)
+                }
+            }
+            Hint("The test lights up the Touch Bar for 8 seconds. If nothing shows, open the log and send it with Feedback in Help.")
         }
     }
 }
