@@ -130,8 +130,10 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
 
     /// Shows a bar over the whole Touch Bar. Tries the call MTMR and Pock use first, then older ones.
     @discardableResult
-    private func presentModal(_ tb: NSTouchBar, what: String) -> Bool {
+    private func presentModal(_ tb: NSTouchBar, what: String, closeBox: Bool = true) -> Bool {
         if !installed { install() }
+        // The ✕ on the left: shown for the controls, hidden so the light show runs edge to edge.
+        TouchBarController.closeBoxFunction()?(closeBox)
         let cls: AnyObject = NSTouchBar.self
         let three = NSSelectorFromString("presentSystemModalTouchBar:placement:systemTrayItemIdentifier:")
         let modern = NSSelectorFromString("presentSystemModalTouchBar:systemTrayItemIdentifier:")
@@ -185,13 +187,12 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         tb.delegate = self
         tb.defaultItemIdentifiers = [playID, titleID, volumeID, .fixedSpaceSmall, toolsID, .fixedSpaceSmall, windowsID]
         bar = tb
-        TouchBarController.closeBoxFunction()?(true)
-        presentModal(tb, what: "Full bar")
+        presentModal(tb, what: "Full bar", closeBox: true)
         titleTimer?.invalidate()
         titleTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.updateTitle() }
     }
 
-    /// Vinyl Mode's light show: play/pause plus bars of light across the whole Touch Bar.
+    /// Vinyl Mode's light show: a diffused glow across the whole Touch Bar.
     func presentLightShow() {
         let sup: String = isSupported ? "yes" : "NO"
         let inst: String = installed ? "yes" : "no"
@@ -203,8 +204,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         // Only the glow, so it runs edge to edge. Tap = play/pause, swipe = skip, hold = controls.
         tb.defaultItemIdentifiers = [lightID]
         lightBar = tb
-        TouchBarController.closeBoxFunction()?(false)
-        presentModal(tb, what: "Light show")
+        presentModal(tb, what: "Light show", closeBox: false)
     }
 
     func dismissLightShow() {
