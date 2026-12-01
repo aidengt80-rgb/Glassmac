@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Safe, fully reversible tweaks to macOS's own Dock and menu bar.
 /// Nothing here needs SIP turned off or hacks system files.
@@ -43,11 +44,28 @@ enum MacTweaks {
     }
 
     /// Turns macOS's "Automatically hide and show the menu bar" on or off.
-    /// macOS asks once for permission. If that fails we open System Settings instead.
+    /// Writes the same setting System Preferences uses and tells macOS to reload it straight away,
+    /// so no permission prompt is needed. System Events is tried as a backup.
     static func setMenuBarAutoHide(_ on: Bool) {
-        let script = "tell application \"System Events\" to tell dock preferences to set autohide menu bar to \(on ? "true" : "false")"
-        let ok = run("/usr/bin/osascript", ["-e", script])
-        if !ok { openMenuBarSettings() }
+        let value: CFBoolean = on ? kCFBooleanTrue : kCFBooleanFalse
+        CFPreferencesSetValue("_HIHideMenuBar" as CFString, value, kCFPreferencesAnyApplication,
+                              kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        _ = run("/usr/bin/defaults", ["write", "NSGlobalDomain", "_HIHideMenuBar", "-bool", on ? "true" : "false"])
+        let name = Notification.Name("AppleInterfaceMenuBarHidingChangedNotification")
+        DistributedNotificationCenter.default().postNotificationName(name, object: nil, userInfo: nil, deliverImmediately: true)
+
+        // Backup: the official way, in the background so the app never freezes waiting for it.
+        let flag: String = on ? "true" : "false"
+        let script = "tell application \"System Events\" to tell dock preferences to set autohide menu bar to " + flag
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = run("/usr/bin/osascript", ["-e", script])
+        }
+
+        let title: String = on ? "Apple's menu bar is hidden" : "Apple's menu bar is back"
+        let subtitle: String = on ? "Push the mouse to the very top to see your app menus" : "It stays on screen again"
+        IslandCenter.shared.show(IslandActivity(symbol: "menubar.rectangle", title: title, subtitle: subtitle,
+                                                tint: Color(red: 0.35, green: 0.85, blue: 1.0)))
     }
 
     static func openMenuBarSettings() {
