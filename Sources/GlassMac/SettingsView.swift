@@ -244,6 +244,7 @@ struct LookPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SettingsCard("Colour") {
+                MoodGlassNote()
                 HStack(spacing: 10) {
                     ForEach(GlassTint.allCases) { tint in
                         VStack(spacing: 4) {
@@ -1066,6 +1067,23 @@ struct AlbumVibeSettings: View {
             Hint("Synced lyrics come from LRCLIB, a free open lyrics library (only the song, artist and album are sent). Not every song has them, especially new or rare ones.")
             if !lyrics.status.isEmpty {
                 Text(lyrics.status).font(.system(size: 11)).foregroundColor(.secondary)
+            }
+        }
+    }
+}
+
+/// Shown on the Glass page while the mood is colouring the glass.
+struct MoodGlassNote: View {
+    @ObservedObject var prefs = Prefs.shared
+
+    var body: some View {
+        Group {
+            if prefs.moodEnabled && prefs.moodGlass {
+                HStack {
+                    Hint("The mood is colouring the glass right now (Settings → Mood).")
+                    Spacer()
+                    Button("Use my own colour") { prefs.moodGlass = false }
+                }
             }
         }
     }
