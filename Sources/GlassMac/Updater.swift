@@ -58,7 +58,7 @@ final class Updater: ObservableObject {
                 } else if line.hasPrefix("NO_SOURCE") {
                     self.state = .notSetUp
                 } else {
-                    self.state = .failed("Couldn't reach the update server. Are you online?")
+                    self.state = .failed("Couldn't reach the update source yet (offline, or the GitHub repo isn't public yet).")
                 }
             }
         }
