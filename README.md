@@ -2,6 +2,12 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## What's new in 4.1
+
+- **Clean Up button.** A glass button on your desktop (or ⌃⌥K) closes every app except Claude and the apps you choose to keep. It can hide them instead of quitting them. Drag the dots to move it.
+- **Your Dynamic Island, your way.** Keep it on screen all the time (with dancing bars while music plays), choose how long it stays open, pick Black, Glass or your theme colour, choose its size, and pick which events it pops up for.
+- **Siri glow options.** Five colour sets, plus thickness, speed and brightness.
+
 ## What's new in 4.0
 
 Built from what Mac users keep asking for on Reddit and Mac forums:

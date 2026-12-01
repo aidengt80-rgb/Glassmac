@@ -10,6 +10,7 @@ struct IslandActivity: Identifiable, Equatable {
     var subtitle: String = ""
     var tint: Color = .white
     var progress: Double? = nil     // 0...1, drawn as a ring next to the text
+    var kind: String = "other"      // music, charging, update, awake, cleanUp, clipboard, other
 
     static func == (a: IslandActivity, b: IslandActivity) -> Bool { a.id == b.id }
 }
@@ -22,8 +23,23 @@ final class IslandCenter: ObservableObject {
     private var queue: [IslandActivity] = []
     private var hideWork: DispatchWorkItem?
 
-    func show(_ activity: IslandActivity, seconds: TimeInterval = 3.2) {
-        guard Prefs.shared.dynamicIsland else { return }
+    /// Whether you want the island to pop up for this kind of thing (Settings → Island & Tools).
+    static func wants(_ kind: String) -> Bool {
+        let p = Prefs.shared
+        switch kind {
+        case "music": return p.islandMusic
+        case "charging": return p.islandCharging
+        case "update": return p.islandUpdates
+        case "awake": return p.islandKeepAwake
+        case "cleanUp": return p.islandCleanUp
+        case "clipboard": return p.islandClipboard
+        default: return true
+        }
+    }
+
+    func show(_ activity: IslandActivity, seconds: TimeInterval? = nil) {
+        guard Prefs.shared.dynamicIsland, IslandCenter.wants(activity.kind) else { return }
+        let seconds: TimeInterval = seconds ?? max(1.5, Prefs.shared.islandSeconds)
         if current == nil {
             present(activity, seconds: seconds)
         } else if queue.count < 3 {
@@ -52,23 +68,38 @@ struct IslandView: View {
     @ObservedObject var prefs = Prefs.shared
     static let windowSize = CGSize(width: 460, height: 120)
 
+    @ObservedObject var media = MediaController.shared
+
+    private var scale: CGFloat {
+        switch prefs.islandSize {
+        case "compact": return 0.85
+        case "large": return 1.12
+        default: return 1
+        }
+    }
+
+    private var textColor: Color { prefs.islandStyle == "glass" ? .primary : .white }
+
     var body: some View {
-        let open = center.current != nil
+        let open: Bool = center.current != nil
+        let visible: Bool = open || (prefs.islandAlwaysOn && prefs.dynamicIsland)
         return ZStack(alignment: .top) {
-            // The black capsule morphs from a tiny pill into a wide card, like the iPhone.
+            // The capsule morphs from a tiny pill into a wide card, like the iPhone.
             capsule(open: open)
 
             if let a = center.current {
                 card(a)
+            } else if visible {
+                idle
             }
         }
-        .opacity(open ? 1 : 0)
+        .scaleEffect(scale, anchor: .top)
+        .opacity(visible ? 1 : 0)
         .frame(width: IslandView.windowSize.width, height: IslandView.windowSize.height, alignment: .top)
         .padding(.top, 6)
     }
 
     private func card(_ a: IslandActivity) -> some View {
-        let textColor: Color = prefs.islandStyle == "black" ? .white : .primary
         let appear: AnyTransition = AnyTransition.opacity.combined(with: .scale(scale: 0.6, anchor: .top))
         return HStack(spacing: 12) {
             leading(a)
@@ -97,21 +128,49 @@ struct IslandView: View {
         .transition(.asymmetric(insertion: appear, removal: .opacity))
     }
 
+    /// The resting pill when "Always show" is on: a tiny album cover and dancing bars while music plays.
+    private var idle: some View {
+        HStack(spacing: 6) {
+            if media.isPlaying, let art = media.artwork {
+                Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+                    .frame(width: 18, height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                Spacer(minLength: 0)
+                EqualizerBars(playing: true)
+                    .foregroundColor(media.artworkColors.first ?? textColor)
+                    .frame(height: 12)
+            } else {
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 7)
+        .frame(width: 120, height: 30)
+        .foregroundColor(textColor)
+        .transition(.opacity)
+    }
+
     private func capsule(open: Bool) -> some View {
-        let radius: CGFloat = open ? 26 : 17
+        let radius: CGFloat = open ? 26 : 15
         let width: CGFloat = open ? 400 : 120
         let height: CGFloat = open ? 64 : 30
-        let black: Bool = prefs.islandStyle == "black"
-        let fill: Color = Color.black.opacity(black ? 0.92 : 0)
-        let rim: CGFloat = black ? 0.6 : 0
-        let shadow: Color = Color.black.opacity(open ? 0.35 : 0)
+        let style: String = prefs.islandStyle
+        let rim: CGFloat = style == "glass" ? 0 : 0.6
+        let shadow: Color = Color.black.opacity(open ? 0.35 : 0.15)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return shape
-            .fill(fill)
-            .background(Group { if !black { GlassBackground(radius: radius) } })
-            .overlay(shape.strokeBorder(GlassBackground.rimGradient, lineWidth: rim))
-            .frame(width: width, height: height)
-            .shadow(color: shadow, radius: 18, x: 0, y: 8)
+        let colors: [Color] = prefs.tintColors
+        return ZStack {
+            if style == "glass" {
+                GlassBackground(radius: radius)
+            } else if style == "color" {
+                shape.fill(LinearGradient(gradient: Gradient(colors: colors), startPoint: .leading, endPoint: .trailing))
+                shape.fill(Color.black.opacity(0.3))
+            } else {
+                shape.fill(Color.black.opacity(0.92))
+            }
+            shape.strokeBorder(GlassBackground.rimGradient, lineWidth: rim)
+        }
+        .frame(width: width, height: height)
+        .shadow(color: shadow, radius: 18, x: 0, y: 8)
     }
 
     @ViewBuilder private func leading(_ a: IslandActivity) -> some View {

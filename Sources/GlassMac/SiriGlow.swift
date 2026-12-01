@@ -76,6 +76,7 @@ final class SiriGlowController {
 }
 
 struct SiriGlowView: View {
+    @ObservedObject var prefs = Prefs.shared
     @State private var spin = false
     @State private var breathe = false
     @State private var appear = false
@@ -90,13 +91,41 @@ struct SiriGlowView: View {
         Color(red: 1.00, green: 0.55, blue: 0.20)    // back to orange so it loops seamlessly
     ]
 
+    /// Colour sets you can pick in Settings → Music & Siri.
+    static func palette(_ name: String) -> [Color] {
+        switch name {
+        case "ocean":
+            return [Color(red: 0.10, green: 0.45, blue: 1.0), Color(red: 0.25, green: 0.85, blue: 1.0),
+                    Color(red: 0.45, green: 1.0, blue: 0.85), Color(red: 0.30, green: 0.55, blue: 1.0),
+                    Color(red: 0.10, green: 0.45, blue: 1.0)]
+        case "sunset":
+            return [Color(red: 1.0, green: 0.35, blue: 0.25), Color(red: 1.0, green: 0.65, blue: 0.20),
+                    Color(red: 1.0, green: 0.30, blue: 0.55), Color(red: 0.70, green: 0.30, blue: 0.90),
+                    Color(red: 1.0, green: 0.35, blue: 0.25)]
+        case "aurora":
+            return [Color(red: 0.30, green: 1.0, blue: 0.60), Color(red: 0.25, green: 0.75, blue: 1.0),
+                    Color(red: 0.65, green: 0.35, blue: 1.0), Color(red: 0.30, green: 1.0, blue: 0.80),
+                    Color(red: 0.30, green: 1.0, blue: 0.60)]
+        case "theme":
+            let t: [Color] = Prefs.shared.tintColors
+            return [t[0], t[1], Color.white.opacity(0.9), t[1], t[0]]
+        default:
+            return colors
+        }
+    }
+
     var body: some View {
-        GeometryReader { geo in
+        let thick: CGFloat = CGFloat(max(0.3, prefs.siriThickness))
+        let bright: Double = max(0.2, min(1, prefs.siriBrightness))
+        let haze: CGFloat = (breathe ? 70 : 50) * thick
+        let glow: CGFloat = (breathe ? 22 : 16) * thick
+        let edge: CGFloat = 5 * thick
+        return GeometryReader { geo in
             ZStack {
                 // Wide soft haze, a medium glow and a crisp bright edge: three layers like iOS.
-                glowLayer(size: geo.size, width: breathe ? 70 : 50, blur: 45, opacity: 0.55, speed: 1.0)
-                glowLayer(size: geo.size, width: breathe ? 22 : 16, blur: 12, opacity: 0.85, speed: 1.25)
-                glowLayer(size: geo.size, width: 5, blur: 1.5, opacity: 1.0, speed: 1.5)
+                glowLayer(size: geo.size, width: haze, blur: 45 * thick, opacity: 0.55 * bright, speed: 1.0)
+                glowLayer(size: geo.size, width: glow, blur: 12 * thick, opacity: 0.85 * bright, speed: 1.25)
+                glowLayer(size: geo.size, width: edge, blur: 1.5, opacity: bright, speed: 1.5)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             // Sweeps in from slightly larger, settling onto the screen edge.
@@ -106,7 +135,8 @@ struct SiriGlowView: View {
         .ignoresSafeArea()
         .onAppear {
             withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { appear = true }
-            withAnimation(Animation.linear(duration: 4).repeatForever(autoreverses: false)) { spin = true }
+            let turn: Double = 4 / max(0.25, prefs.siriSpeed)
+            withAnimation(Animation.linear(duration: turn).repeatForever(autoreverses: false)) { spin = true }
             withAnimation(Animation.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { breathe = true }
         }
     }
@@ -115,7 +145,7 @@ struct SiriGlowView: View {
     private func glowLayer(size: CGSize, width: CGFloat, blur: CGFloat, opacity: Double, speed: Double) -> some View {
         let side = max(size.width, size.height) * 1.6
         return ZStack {
-            AngularGradient(gradient: Gradient(colors: SiriGlowView.colors), center: .center)
+            AngularGradient(gradient: Gradient(colors: SiriGlowView.palette(prefs.siriPalette)), center: .center)
                 .frame(width: side, height: side)
                 .rotationEffect(.degrees(spin ? 360 * speed : 0))
         }

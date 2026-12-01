@@ -79,6 +79,24 @@ final class Prefs: ObservableObject {
     @Published var showKeepAwake: Bool { didSet { d.set(showKeepAwake, forKey: "showKeepAwake") } }
     @Published var menuBarHider: Bool { didSet { d.set(menuBarHider, forKey: "menuBarHider") } }
     @Published var dockLauncherButton: Bool { didSet { d.set(dockLauncherButton, forKey: "dockLauncherButton") } }
+    // 4.1
+    @Published var showCleanUpButton: Bool { didSet { d.set(showCleanUpButton, forKey: "showCleanUpButton") } }
+    @Published var cleanUpMode: String { didSet { d.set(cleanUpMode, forKey: "cleanUpMode") } }
+    @Published var cleanUpFinder: Bool { didSet { d.set(cleanUpFinder, forKey: "cleanUpFinder") } }
+    @Published var islandAlwaysOn: Bool { didSet { d.set(islandAlwaysOn, forKey: "islandAlwaysOn") } }
+    @Published var islandSeconds: Double { didSet { d.set(islandSeconds, forKey: "islandSeconds") } }
+    @Published var islandSize: String { didSet { d.set(islandSize, forKey: "islandSize") } }
+    @Published var islandMusic: Bool { didSet { d.set(islandMusic, forKey: "islandMusic") } }
+    @Published var islandCharging: Bool { didSet { d.set(islandCharging, forKey: "islandCharging") } }
+    @Published var islandUpdates: Bool { didSet { d.set(islandUpdates, forKey: "islandUpdates") } }
+    @Published var islandKeepAwake: Bool { didSet { d.set(islandKeepAwake, forKey: "islandKeepAwake") } }
+    @Published var islandCleanUp: Bool { didSet { d.set(islandCleanUp, forKey: "islandCleanUp") } }
+    @Published var islandClipboard: Bool { didSet { d.set(islandClipboard, forKey: "islandClipboard") } }
+    @Published var siriPalette: String { didSet { d.set(siriPalette, forKey: "siriPalette") } }
+    @Published var siriThickness: Double { didSet { d.set(siriThickness, forKey: "siriThickness") } }
+    @Published var siriSpeed: Double { didSet { d.set(siriSpeed, forKey: "siriSpeed") } }
+    @Published var siriBrightness: Double { didSet { d.set(siriBrightness, forKey: "siriBrightness") } }
+    @Published var cleanUpKeep: [String] { didSet { d.set(cleanUpKeep, forKey: "cleanUpKeep") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -147,7 +165,24 @@ final class Prefs: ObservableObject {
             "showNetSpeed": false,
             "showKeepAwake": true,
             "menuBarHider": false,
-            "dockLauncherButton": true
+            "dockLauncherButton": true,
+            "showCleanUpButton": true,
+            "cleanUpMode": "quit",
+            "cleanUpFinder": true,
+            "islandAlwaysOn": false,
+            "islandSeconds": 3.5,
+            "islandSize": "regular",
+            "islandMusic": true,
+            "islandCharging": true,
+            "islandUpdates": true,
+            "islandKeepAwake": true,
+            "islandCleanUp": true,
+            "islandClipboard": true,
+            "siriPalette": "apple",
+            "siriThickness": 1.0,
+            "siriSpeed": 1.0,
+            "siriBrightness": 1.0,
+            "cleanUpKeep": [String]()
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -191,6 +226,23 @@ final class Prefs: ObservableObject {
         showKeepAwake = d.bool(forKey: "showKeepAwake")
         menuBarHider = d.bool(forKey: "menuBarHider")
         dockLauncherButton = d.bool(forKey: "dockLauncherButton")
+        showCleanUpButton = d.bool(forKey: "showCleanUpButton")
+        cleanUpMode = d.string(forKey: "cleanUpMode") ?? "quit"
+        cleanUpFinder = d.bool(forKey: "cleanUpFinder")
+        islandAlwaysOn = d.bool(forKey: "islandAlwaysOn")
+        islandSeconds = d.double(forKey: "islandSeconds")
+        islandSize = d.string(forKey: "islandSize") ?? "regular"
+        islandMusic = d.bool(forKey: "islandMusic")
+        islandCharging = d.bool(forKey: "islandCharging")
+        islandUpdates = d.bool(forKey: "islandUpdates")
+        islandKeepAwake = d.bool(forKey: "islandKeepAwake")
+        islandCleanUp = d.bool(forKey: "islandCleanUp")
+        islandClipboard = d.bool(forKey: "islandClipboard")
+        siriPalette = d.string(forKey: "siriPalette") ?? "apple"
+        siriThickness = d.double(forKey: "siriThickness")
+        siriSpeed = d.double(forKey: "siriSpeed")
+        siriBrightness = d.double(forKey: "siriBrightness")
+        cleanUpKeep = d.stringArray(forKey: "cleanUpKeep") ?? []
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

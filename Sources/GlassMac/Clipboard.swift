@@ -96,7 +96,7 @@ final class ClipboardHistory: ObservableObject {
         lastChange = pb.changeCount
         if let app = WindowManager.shared.lastApp { app.activate(options: [.activateIgnoringOtherApps]) }
         guard AXIsProcessTrusted() else {
-            IslandCenter.shared.show(IslandActivity(symbol: "doc.on.clipboard", title: "Copied", subtitle: "Press ⌘V to paste"))
+            IslandCenter.shared.show(IslandActivity(symbol: "doc.on.clipboard", title: "Copied", subtitle: "Press ⌘V to paste", kind: "clipboard"))
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {

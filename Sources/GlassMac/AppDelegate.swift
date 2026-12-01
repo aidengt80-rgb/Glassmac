@@ -45,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var clipboardPanel: GlassPanel?
     private var toolHotKeys: [HotKey] = []
     private var keepAwakeItem: NSMenuItem!
+    private var cleanUpPanel: GlassPanel?
     private var badgeShown = false
 
     // Menu items whose tick marks we update
@@ -156,7 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             HotKey(keyCode: kVK_ANSI_V, modifiers: controlKey | optionKey, id: 201) { [weak self] in
                 guard Prefs.shared.clipboardHistory else { return }
                 self?.toggleClipboard()
-            }
+            },
+            HotKey(keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey, id: 202) { CleanUp.run() }
         ]
 
         // New city or units → fetch the weather again (after you stop typing).
@@ -195,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 IslandCenter.shared.show(IslandActivity(symbol: media.artwork == nil ? "music.note" : nil,
                                                         image: media.artwork,
                                                         title: title, subtitle: media.artist,
-                                                        tint: media.artworkColors.first ?? .pink))
+                                                        tint: media.artworkColors.first ?? .pink, kind: "music"))
             }
             .store(in: &cancellables)
 
@@ -211,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let tint: Color = charging ? Color.green : Color.white
                 let level: Double = Double(pct) / 100
                 IslandCenter.shared.show(IslandActivity(symbol: symbol, title: title, subtitle: "\(pct)%",
-                                                        tint: tint, progress: level))
+                                                        tint: tint, progress: level, kind: "charging"))
             }
             .store(in: &cancellables)
 
@@ -223,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if case .available = state {
                     IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "GlassMac update ready",
                                                             subtitle: Prefs.shared.autoUpdate ? "Installing by itself…" : "Open the menu to install",
-                                                            tint: Color(red: 0.35, green: 0.85, blue: 1.0)))
+                                                            tint: Color(red: 0.35, green: 0.85, blue: 1.0), kind: "update"))
                 }
             }
             .store(in: &cancellables)
@@ -235,7 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if seen != nil {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                     IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Welcome to GlassMac \(AppInfo.version)",
-                                                            subtitle: "See what's new in Help", tint: Color(red: 0.35, green: 0.85, blue: 1.0)), seconds: 4.5)
+                                                            subtitle: "See what's new in Help", tint: Color(red: 0.35, green: 0.85, blue: 1.0), kind: "update"), seconds: 4.5)
                 }
             }
         }
@@ -328,6 +330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateItem.isHidden = true
         menu.addItem(withTitle: "Open Apps   ⌥Space", action: #selector(toggleLauncher), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Clipboard History   ⌃⌥V", action: #selector(toggleClipboard), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Clean Up (close other apps)   ⌃⌥K", action: #selector(cleanUpNow), keyEquivalent: "").target = self
         keepAwakeItem = menu.addItem(withTitle: "Keep Mac Awake", action: #selector(toggleKeepAwake), keyEquivalent: "")
         keepAwakeItem.target = self
         focusItem = menu.addItem(withTitle: "Hide Everything   ⌥⌘G", action: #selector(toggleFocus), keyEquivalent: "")
@@ -537,7 +540,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         layoutDock()
         layoutWidgets()
         MenuBarHider.shared.setEnabled(prefs.menuBarHider)
+        layoutCleanUpButton()
     }
+
+    /// The glass Clean Up button on the desktop (bottom left, above the dock; drag it anywhere).
+    private func layoutCleanUpButton() {
+        guard prefs.showCleanUpButton, !focusHidden, let screen = mainScreen else {
+            cleanUpPanel?.orderOut(nil)
+            cleanUpPanel = nil
+            return
+        }
+        guard cleanUpPanel == nil else { return }
+        let size = CleanUpButtonView.windowSize
+        let panel = GlassPanel(level: .desktopWidget)
+        panel.isMovableByWindowBackground = true
+        panel.contentView = NSHostingView(rootView: CleanUpButtonView())
+        let origin = NSPoint(x: screen.visibleFrame.minX + 20, y: screen.visibleFrame.minY + 90)
+        panel.setFrame(NSRect(origin: origin, size: size), display: false)
+        _ = panel.setFrameAutosaveName("GlassMacCleanUpButton")
+        _ = panel.setFrameUsingName("GlassMacCleanUpButton")
+        panel.setContentSize(size)
+        panel.orderFrontRegardless()
+        cleanUpPanel = panel
+    }
+
+    @objc private func cleanUpNow() { CleanUp.run() }
 
     @objc private func screensChanged() {
         layoutIsland()

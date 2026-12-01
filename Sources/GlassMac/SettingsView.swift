@@ -710,7 +710,19 @@ struct MediaPage: View {
             }
             SettingsCard("Siri glow") {
                 Toggle("Rainbow glow around the screen while Siri is listening", isOn: $prefs.siriGlow)
-                Button("Preview the glow") { SiriGlowController.shared.preview() }
+                Picker("Colours", selection: $prefs.siriPalette) {
+                    Text("Apple").tag("apple")
+                    Text("Ocean").tag("ocean")
+                    Text("Sunset").tag("sunset")
+                    Text("Aurora").tag("aurora")
+                    Text("My theme").tag("theme")
+                }
+                .pickerStyle(SegmentedPickerStyle())
+                LabeledSlider(label: "Thickness", left: "Thin", right: "Bold", value: $prefs.siriThickness, range: 0.4...2.0)
+                LabeledSlider(label: "Speed", left: "Calm", right: "Lively", value: $prefs.siriSpeed, range: 0.3...2.5)
+                LabeledSlider(label: "Brightness", left: "Soft", right: "Vivid", value: $prefs.siriBrightness, range: 0.3...1.0)
+                Button("Preview the glow") { SiriGlowController.shared.preview(seconds: 6) }
+                Hint("Changes show up the next time the glow appears, so press Preview again after moving a slider.")
             }
         }
     }
@@ -726,19 +738,10 @@ struct ToolsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SettingsCard("Dynamic Island") {
-                Toggle("Show a Dynamic Island at the top of the screen", isOn: $prefs.dynamicIsland)
-                Hint("It springs open for a moment when a song changes, the charger goes in or out, Keep Awake switches, or an update is ready. Just like the iPhone.")
-                Picker("Style", selection: $prefs.islandStyle) {
-                    Text("Black").tag("black")
-                    Text("Glass").tag("glass")
-                }
-                .pickerStyle(SegmentedPickerStyle())
-                .frame(width: 240)
-                Button("Try it") {
-                    IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Hello from GlassMac",
-                                                            subtitle: "This is your Dynamic Island", tint: Color(red: 0.35, green: 0.85, blue: 1.0),
-                                                            progress: 0.72))
-                }
+                IslandSettings()
+            }
+            SettingsCard("Clean Up button") {
+                CleanUpSettings()
             }
             SettingsCard("App launcher") {
                 Hint("A full-screen glass grid of all your apps, like Launchpad. Type to search, use the arrow keys, press Return to open.")
@@ -769,6 +772,52 @@ struct ToolsPage: View {
                     Spacer()
                     Button(awake.isOn ? "Turn off" : "Turn on") { awake.toggle() }
                 }
+            }
+        }
+    }
+}
+
+struct IslandSettings: View {
+    @ObservedObject var prefs = Prefs.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle("Show a Dynamic Island at the top of the screen", isOn: $prefs.dynamicIsland)
+            Hint("It springs open for a moment when a song changes, the charger goes in or out, Keep Awake switches, or an update is ready. Just like the iPhone.")
+            Toggle("Always show it (a small pill rests at the top, with dancing bars while music plays)", isOn: $prefs.islandAlwaysOn)
+            Picker("Style", selection: $prefs.islandStyle) {
+                Text("Black").tag("black")
+                Text("Glass").tag("glass")
+                Text("Theme colour").tag("color")
+            }
+            .pickerStyle(SegmentedPickerStyle())
+            .frame(width: 330)
+            Picker("Size", selection: $prefs.islandSize) {
+                Text("Small").tag("compact")
+                Text("Normal").tag("regular")
+                Text("Big").tag("large")
+            }
+            .pickerStyle(SegmentedPickerStyle())
+            .frame(width: 330)
+            LabeledSlider(label: "Stays open for \(Int(prefs.islandSeconds.rounded())) seconds", left: "2 s", right: "15 s",
+                          value: $prefs.islandSeconds, range: 2...15)
+            Text("Pop up for").font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("New songs", isOn: $prefs.islandMusic)
+                    Toggle("Charger in or out", isOn: $prefs.islandCharging)
+                    Toggle("Updates", isOn: $prefs.islandUpdates)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Keep Awake", isOn: $prefs.islandKeepAwake)
+                    Toggle("Clean Up", isOn: $prefs.islandCleanUp)
+                    Toggle("Copied text", isOn: $prefs.islandClipboard)
+                }
+            }
+            Button("Try it") {
+                IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Hello from GlassMac",
+                                                        subtitle: "This is your Dynamic Island", tint: Color(red: 0.35, green: 0.85, blue: 1.0),
+                                                        progress: 0.72))
             }
         }
     }
