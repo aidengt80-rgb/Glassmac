@@ -3,7 +3,7 @@ import AppKit
 import Combine
 
 struct DockApp: Identifiable {
-    enum Kind { case app, folder, trash }
+    enum Kind { case app, folder, trash, launcher }
     var kind: Kind = .app
     let bundleID: String
     let url: URL
@@ -19,6 +19,9 @@ final class DockModel: ObservableObject {
     @Published var pinned: [DockApp] = []
     @Published var others: [DockApp] = []
     @Published var folders: [DockApp] = []   // Downloads + Trash
+
+    /// Set by the app: opens the glass app launcher.
+    static var openLauncher: (() -> Void)?
 
     private var observers: [NSObjectProtocol] = []
     private var cancellable: AnyCancellable?
@@ -48,6 +51,10 @@ final class DockModel: ObservableObject {
         let runningIDs = Set(running.compactMap { $0.bundleIdentifier })
 
         var list: [DockApp] = []
+        if prefs.dockLauncherButton {
+            list.append(DockApp(kind: .launcher, bundleID: "glassmac:launcher", url: URL(fileURLWithPath: "/Applications"),
+                                name: "Apps", icon: DockModel.launcherIcon, isRunning: false, isPinned: true))
+        }
         for id in prefs.pinnedApps {
             guard let url = ws.urlForApplication(withBundleIdentifier: id) else { continue }
             list.append(DockApp(bundleID: id, url: url,
@@ -91,6 +98,10 @@ final class DockModel: ObservableObject {
     }
 
     func open(_ app: DockApp) {
+        if app.kind == .launcher {
+            DockModel.openLauncher?()
+            return
+        }
         if app.kind != .app {
             NSWorkspace.shared.open(app.url)
             return
@@ -114,6 +125,34 @@ final class DockModel: ObservableObject {
     func unpin(_ app: DockApp) {
         Prefs.shared.pinnedApps.removeAll { $0 == app.bundleID }
     }
+
+    /// A glassy blue-to-purple tile with a 3×3 grid of dots, drawn once.
+    static let launcherIcon: NSImage = {
+        let size = NSSize(width: 256, height: 256)
+        return NSImage(size: size, flipped: false) { rect in
+            let tile = rect.insetBy(dx: 20, dy: 20)
+            let path = NSBezierPath(roundedRect: tile, xRadius: 56, yRadius: 56)
+            let gradient = NSGradient(colors: [NSColor(red: 0.35, green: 0.55, blue: 1.0, alpha: 1),
+                                               NSColor(red: 0.70, green: 0.40, blue: 1.0, alpha: 1)])
+            gradient?.draw(in: path, angle: -60)
+            // Soft glass shine on the top half.
+            let shine = NSBezierPath(roundedRect: NSRect(x: tile.minX, y: tile.midY, width: tile.width, height: tile.height / 2),
+                                     xRadius: 56, yRadius: 56)
+            NSColor.white.withAlphaComponent(0.16).setFill()
+            shine.fill()
+            NSColor.white.withAlphaComponent(0.95).setFill()
+            let dot: CGFloat = 34, gap: CGFloat = 22
+            let total = dot * 3 + gap * 2
+            let ox = tile.midX - total / 2, oy = tile.midY - total / 2
+            for r in 0..<3 {
+                for c in 0..<3 {
+                    let d = NSRect(x: ox + CGFloat(c) * (dot + gap), y: oy + CGFloat(r) * (dot + gap), width: dot, height: dot)
+                    NSBezierPath(roundedRect: d, xRadius: 10, yRadius: 10).fill()
+                }
+            }
+            return true
+        }
+    }()
 }
 
 struct DockView: View {
@@ -222,6 +261,9 @@ struct DockIcon: View {
             if app.kind == .trash {
                 Button("Open Trash") { model.open(app) }
                 Button("Empty Trash") { model.emptyTrash() }
+            } else if app.kind == .launcher {
+                Button("Open Apps") { model.open(app) }
+                Button("Hide this button") { prefs.dockLauncherButton = false }
             } else if app.kind == .folder {
                 Button("Open \(app.name)") { model.open(app) }
             } else {

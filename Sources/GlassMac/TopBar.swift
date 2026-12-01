@@ -14,6 +14,9 @@ struct TopBarView: View {
     var onLayoutTap: () -> Void = {}
     var onWindowsTap: () -> Void = {}
     @ObservedObject var media = MediaController.shared
+    @ObservedObject var weather = WeatherService.shared
+    @ObservedObject var net = NetworkSpeed.shared
+    @ObservedObject var awake = KeepAwake.shared
 
     static let islandHeight: CGFloat = 34
     static let fullHeight: CGFloat = 26
@@ -78,6 +81,28 @@ struct TopBarView: View {
                 TopBarMediaItem(onOpen: onMediaTap)
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
+            if prefs.showTopBarWeather && weather.temperature != nil {
+                HStack(spacing: 4) {
+                    Image(systemName: weather.symbol).renderingMode(.original)
+                    Text(weather.format(weather.temperature))
+                }
+                .help(weather.summary)
+                .transition(.opacity)
+            }
+            if prefs.showNetSpeed {
+                VStack(alignment: .trailing, spacing: -1) {
+                    Text("↑ " + NetworkSpeed.format(net.up))
+                    Text("↓ " + NetworkSpeed.format(net.down))
+                }
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .frame(minWidth: 62, alignment: .trailing)
+            }
+            if prefs.showKeepAwake {
+                Image(systemName: awake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
+                    .foregroundColor(awake.isOn ? .orange : .primary)
+                    .modifier(BarItem(action: { KeepAwake.shared.toggle() }))
+                    .help(awake.isOn ? "Keep Awake is on (click to turn off)" : "Keep your Mac awake")
+            }
             if prefs.showCPU {
                 HStack(spacing: 4) {
                     Image(systemName: "cpu")
@@ -108,6 +133,9 @@ struct TopBarView: View {
     static func islandWidth(prefs: Prefs) -> CGFloat {
         var w: CGFloat = 250        // sparkle + app name + padding
         if prefs.showCPU { w += 70 }
+        if prefs.showTopBarWeather && WeatherService.shared.temperature != nil { w += 60 }
+        if prefs.showNetSpeed { w += 76 }
+        if prefs.showKeepAwake { w += 38 }
         if prefs.showWindowButtons { w += 70 }
         if prefs.showTopBarMedia && MediaController.shared.hasTrack { w += 230 }
         if prefs.showBattery && SystemStats.shared.batteryPercent != nil { w += 70 }

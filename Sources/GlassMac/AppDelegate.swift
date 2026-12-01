@@ -39,6 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dockHandleShown = false
     private var mouseTimer: Timer?
     private var versionBadge: GlassPanel?
+    // 4.0
+    private var islandPanel: GlassPanel?
+    private var launcherPanel: GlassPanel?
+    private var clipboardPanel: GlassPanel?
+    private var toolHotKeys: [HotKey] = []
+    private var keepAwakeItem: NSMenuItem!
     private var badgeShown = false
 
     // Menu items whose tick marks we update
@@ -127,11 +133,183 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             WallpaperColors.refresh(self.prefs)
         }
 
+        setupFour()
+
         if !prefs.hasLaunchedBefore {
             prefs.hasLaunchedBefore = true
             showWelcome()
         }
     }
+
+    // MARK: 4.0: Dynamic Island, app launcher, clipboard, weather
+
+    private func setupFour() {
+        _ = ClipboardHistory.shared
+        _ = NetworkSpeed.shared
+        _ = WeatherService.shared
+        DockModel.openLauncher = { [weak self] in self?.toggleLauncher() }
+        setupIsland()
+
+        // ⌥Space opens the app launcher, ⌃⌥V the clipboard history.
+        toolHotKeys = [
+            HotKey(keyCode: kVK_Space, modifiers: optionKey, id: 200) { [weak self] in self?.toggleLauncher() },
+            HotKey(keyCode: kVK_ANSI_V, modifiers: controlKey | optionKey, id: 201) { [weak self] in
+                guard Prefs.shared.clipboardHistory else { return }
+                self?.toggleClipboard()
+            }
+        ]
+
+        // New city or units → fetch the weather again (after you stop typing).
+        prefs.$weatherCity.removeDuplicates().dropFirst()
+            .debounce(for: .seconds(1.2), scheduler: RunLoop.main)
+            .sink { _ in DispatchQueue.main.async { WeatherService.shared.refresh() } }
+            .store(in: &cancellables)
+        prefs.$useCelsius.removeDuplicates().dropFirst()
+            .sink { _ in DispatchQueue.main.async { WeatherService.shared.refresh() } }
+            .store(in: &cancellables)
+        // Weather arrives → the island grows to fit it.
+        WeatherService.shared.$temperature
+            .map { $0 != nil }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.layoutTopBar() }
+            .store(in: &cancellables)
+    }
+
+    /// The black pill at the top of the screen that springs open for a moment when something happens.
+    private func setupIsland() {
+        let panel = GlassPanel(level: .statusBar)
+        panel.ignoresMouseEvents = true
+        panel.contentView = NSHostingView(rootView: IslandView())
+        islandPanel = panel
+        layoutIsland()
+        panel.orderFrontRegardless()
+
+        // A new song starts.
+        let media = MediaController.shared
+        media.$title
+            .removeDuplicates()
+            .filter { !$0.isEmpty }
+            .debounce(for: .milliseconds(900), scheduler: RunLoop.main)   // wait for the artwork to load
+            .sink { title in
+                IslandCenter.shared.show(IslandActivity(symbol: media.artwork == nil ? "music.note" : nil,
+                                                        image: media.artwork,
+                                                        title: title, subtitle: media.artist,
+                                                        tint: media.artworkColors.first ?? .pink))
+            }
+            .store(in: &cancellables)
+
+        // Charger plugged in or out.
+        SystemStats.shared.$charging
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { charging in
+                let pct = SystemStats.shared.batteryPercent ?? 0
+                IslandCenter.shared.show(IslandActivity(symbol: charging ? "bolt.fill" : "battery.75",
+                                                        title: charging ? "Charging" : "On battery",
+                                                        subtitle: "\(pct)%",
+                                                        tint: charging ? .green : .white,
+                                                        progress: Double(pct) / 100))
+            }
+            .store(in: &cancellables)
+
+        // An update is found.
+        Updater.shared.$state
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { state in
+                if case .available = state {
+                    IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "GlassMac update ready",
+                                                            subtitle: Prefs.shared.autoUpdate ? "Installing by itself…" : "Open the menu to install",
+                                                            tint: .cyan))
+                }
+            }
+            .store(in: &cancellables)
+
+        // First launch after an update: a little hello from the new version.
+        let seen = UserDefaults.standard.string(forKey: "lastSeenVersion")
+        if seen != AppInfo.version {
+            UserDefaults.standard.set(AppInfo.version, forKey: "lastSeenVersion")
+            if seen != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Welcome to GlassMac \(AppInfo.version)",
+                                                            subtitle: "See what's new in Help", tint: .cyan), seconds: 4.5)
+                }
+            }
+        }
+    }
+
+    private func layoutIsland() {
+        guard let panel = islandPanel, let screen = mainScreen else { return }
+        let size = IslandView.windowSize
+        panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
+                              width: size.width, height: size.height), display: true)
+    }
+
+    /// Full-screen glass grid of every app (Launchpad is gone in macOS 26, and people missed it).
+    @objc func toggleLauncher() {
+        if let p = launcherPanel { closeTool(p); launcherPanel = nil; return }
+        guard let screen = mainScreen else { return }
+        closeDropdown(animated: false)
+        let panel = GlassPanel(level: .modalPanel)
+        panel.allowsKey = true
+        panel.contentView = NSHostingView(rootView: LauncherView(onClose: { [weak self] in
+            guard let self = self, let p = self.launcherPanel else { return }
+            self.closeTool(p)
+            self.launcherPanel = nil
+        }))
+        panel.setFrame(screen.frame, display: true)
+        launcherPanel = panel
+        openTool(panel) { [weak self] in self?.launcherPanel = nil }
+    }
+
+    /// Search and paste anything you copied recently.
+    @objc func toggleClipboard() {
+        if let p = clipboardPanel { closeTool(p); clipboardPanel = nil; return }
+        guard let screen = mainScreen else { return }
+        let size = ClipboardView.windowSize
+        let panel = GlassPanel(level: .modalPanel)
+        panel.allowsKey = true
+        panel.contentView = NSHostingView(rootView: ClipboardView(onClose: { [weak self] in
+            guard let self = self, let p = self.clipboardPanel else { return }
+            self.closeTool(p)
+            self.clipboardPanel = nil
+        }))
+        panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.midY - size.height / 2 + 60,
+                              width: size.width, height: size.height), display: true)
+        clipboardPanel = panel
+        openTool(panel) { [weak self] in self?.clipboardPanel = nil }
+    }
+
+    /// Fade a keyboard panel in, and close it by itself when you click somewhere else.
+    private func openTool(_ panel: GlassPanel, onLostFocus: @escaping () -> Void) {
+        panel.alphaValue = 0
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.18
+            panel.animator().alphaValue = 1
+        }
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
+            if let t = token { NotificationCenter.default.removeObserver(t) }
+            guard let panel = panel, panel.isVisible, panel.alphaValue > 0.5 else { return }
+            self?.closeTool(panel)
+            onLostFocus()
+        }
+    }
+
+    private func closeTool(_ panel: GlassPanel) {
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.15
+            panel.animator().alphaValue = 0
+        }, completionHandler: {
+            panel.orderOut(nil)
+        })
+    }
+
+    @objc private func toggleKeepAwake() { KeepAwake.shared.toggle() }
 
     // MARK: Menu bar icon
 
@@ -147,6 +325,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateItem = menu.addItem(withTitle: "Install Update", action: #selector(installUpdate), keyEquivalent: "")
         updateItem.target = self
         updateItem.isHidden = true
+        menu.addItem(withTitle: "Open Apps   ⌥Space", action: #selector(toggleLauncher), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Clipboard History   ⌃⌥V", action: #selector(toggleClipboard), keyEquivalent: "").target = self
+        keepAwakeItem = menu.addItem(withTitle: "Keep Mac Awake", action: #selector(toggleKeepAwake), keyEquivalent: "")
+        keepAwakeItem.target = self
         focusItem = menu.addItem(withTitle: "Hide Everything   ⌥⌘G", action: #selector(toggleFocus), keyEquivalent: "")
         focusItem.target = self
         showTopBarItem = menu.addItem(withTitle: "Show Top Bar", action: #selector(toggleShowTopBar), keyEquivalent: "")
@@ -169,6 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         autoHideDockItem.state = prefs.autoHideDock ? .on : .off
         updateItem.isHidden = !Updater.shared.isAvailable
         updateItem.title = "✨ Install Update and Restart"
+        keepAwakeItem.state = KeepAwake.shared.isOn ? .on : .off
         focusItem.title = focusHidden ? "Show Everything   ⌥⌘G" : "Hide Everything   ⌥⌘G"
     }
 
@@ -352,9 +535,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         layoutTopBar()
         layoutDock()
         layoutWidgets()
+        MenuBarHider.shared.setEnabled(prefs.menuBarHider)
     }
 
     @objc private func screensChanged() {
+        layoutIsland()
         layoutTopBar()
         layoutDock()
         layoutVersionBadge()

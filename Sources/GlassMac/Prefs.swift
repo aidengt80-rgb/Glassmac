@@ -68,6 +68,17 @@ final class Prefs: ObservableObject {
     @Published var siriGlow: Bool { didSet { d.set(siriGlow, forKey: "siriGlow") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var noteText: String { didSet { d.set(noteText, forKey: "noteText") } }
+    // 4.0
+    @Published var dynamicIsland: Bool { didSet { d.set(dynamicIsland, forKey: "dynamicIsland") } }
+    @Published var islandStyle: String { didSet { d.set(islandStyle, forKey: "islandStyle") } } // black, glass
+    @Published var clipboardHistory: Bool { didSet { d.set(clipboardHistory, forKey: "clipboardHistory") } }
+    @Published var weatherCity: String { didSet { d.set(weatherCity, forKey: "weatherCity") } }
+    @Published var useCelsius: Bool { didSet { d.set(useCelsius, forKey: "useCelsius") } }
+    @Published var showTopBarWeather: Bool { didSet { d.set(showTopBarWeather, forKey: "showTopBarWeather") } }
+    @Published var showNetSpeed: Bool { didSet { d.set(showNetSpeed, forKey: "showNetSpeed") } }
+    @Published var showKeepAwake: Bool { didSet { d.set(showKeepAwake, forKey: "showKeepAwake") } }
+    @Published var menuBarHider: Bool { didSet { d.set(menuBarHider, forKey: "menuBarHider") } }
+    @Published var dockLauncherButton: Bool { didSet { d.set(dockLauncherButton, forKey: "dockLauncherButton") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -126,7 +137,17 @@ final class Prefs: ObservableObject {
             "windowGap": 8.0,
             "siriGlow": true,
             "showDockHandle": true,
-            "noteText": "Click here to type a note ✏️"
+            "noteText": "Click here to type a note ✏️",
+            "dynamicIsland": true,
+            "islandStyle": "black",
+            "clipboardHistory": true,
+            "weatherCity": "",
+            "useCelsius": Locale.current.usesMetricSystem,
+            "showTopBarWeather": true,
+            "showNetSpeed": false,
+            "showKeepAwake": true,
+            "menuBarHider": false,
+            "dockLauncherButton": true
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -160,12 +181,31 @@ final class Prefs: ObservableObject {
 
         showDockHandle = d.bool(forKey: "showDockHandle")
         noteText = d.string(forKey: "noteText") ?? ""
+        dynamicIsland = d.bool(forKey: "dynamicIsland")
+        islandStyle = d.string(forKey: "islandStyle") ?? "black"
+        clipboardHistory = d.bool(forKey: "clipboardHistory")
+        weatherCity = d.string(forKey: "weatherCity") ?? ""
+        useCelsius = d.bool(forKey: "useCelsius")
+        showTopBarWeather = d.bool(forKey: "showTopBarWeather")
+        showNetSpeed = d.bool(forKey: "showNetSpeed")
+        showKeepAwake = d.bool(forKey: "showKeepAwake")
+        menuBarHider = d.bool(forKey: "menuBarHider")
+        dockLauncherButton = d.bool(forKey: "dockLauncherButton")
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {
             d.set(true, forKey: "migratedTo3")
             if !enabledWidgets.contains("nowPlaying") {
                 enabledWidgets.append("nowPlaying")
+                d.set(enabledWidgets, forKey: "enabledWidgets")
+            }
+        }
+
+        // First launch of 4.0: add the Weather widget once.
+        if !d.bool(forKey: "migratedTo4") {
+            d.set(true, forKey: "migratedTo4")
+            if !enabledWidgets.contains("weather") {
+                enabledWidgets.append("weather")
                 d.set(enabledWidgets, forKey: "enabledWidgets")
             }
         }

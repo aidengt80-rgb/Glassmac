@@ -2,6 +2,18 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## What's new in 4.0
+
+Built from what Mac users keep asking for on Reddit and Mac forums:
+
+- **Dynamic Island.** A pill at the top of the screen springs open when a song changes, the charger goes in or out, Keep Awake switches, or an update is ready. Black or glass style.
+- **App launcher (⌥Space).** A full-screen glass grid of every app, with search and arrow keys, like the Launchpad that macOS 26 removed. There's also an Apps button in the dock.
+- **Clipboard history (⌃⌥V).** Search and paste your last 60 copies, and pin favourites. Password-manager copies are skipped, and nothing leaves your Mac.
+- **Tidy menu bar icons.** A ‹ button tucks away the icons you rarely use.
+- **Weather.** A widget whose glass changes colour with the sky, plus the temperature in the top bar (set your city in Settings → Widgets).
+- **Keep Awake.** A cup in the top bar stops your Mac from sleeping.
+- **Network speed.** Upload and download speed in the top bar (off by default).
+
 ## What's new in 3.0
 
 **Windows**

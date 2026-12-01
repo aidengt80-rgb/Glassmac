@@ -4,7 +4,7 @@ import AppKit
 // MARK: - Window layout: glass sidebar + page
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case themes, look, topBar, dock, widgets, windows, media, extras, help, about
+    case themes, look, topBar, dock, widgets, windows, media, tools, extras, help, about
     var id: String { rawValue }
 
     var title: String {
@@ -16,6 +16,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .widgets: return "Widgets"
         case .windows: return "Windows"
         case .media: return "Music & Siri"
+        case .tools: return "Island & Tools"
         case .extras: return "Shortcuts & Startup"
         case .help: return "Help"
         case .about: return "About"
@@ -31,6 +32,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .widgets: return "square.grid.2x2"
         case .windows: return "macwindow.on.rectangle"
         case .media: return "music.note"
+        case .tools: return "wand.and.stars"
         case .extras: return "keyboard"
         case .help: return "questionmark.circle"
         case .about: return "info.circle"
@@ -125,6 +127,7 @@ struct SettingsView: View {
         case .widgets: WidgetsPage()
         case .windows: WindowsPage()
         case .media: MediaPage()
+        case .tools: ToolsPage()
         case .extras: ExtrasPage(onShowWelcome: onShowWelcome)
         case .help: HelpPage()
         case .about: AboutPage()
@@ -399,6 +402,17 @@ struct WidgetsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Hint("Widgets sit on your desktop behind your windows. Drag them anywhere by their glass.")
+            SettingsCard("Weather") {
+                HStack {
+                    Text("Your city").font(.system(size: 13))
+                    TextField("e.g. London", text: $prefs.weatherCity)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .frame(width: 220)
+                }
+                Toggle("Use Celsius", isOn: $prefs.useCelsius)
+                Toggle("Show the weather in the top bar", isOn: $prefs.showTopBarWeather)
+                Hint("Free weather from Open-Meteo. Only the city name is sent, nothing else.")
+            }
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(WidgetKind.allCases) { kind in
                     WidgetToggleTile(kind: kind)
@@ -697,6 +711,64 @@ struct MediaPage: View {
             SettingsCard("Siri glow") {
                 Toggle("Rainbow glow around the screen while Siri is listening", isOn: $prefs.siriGlow)
                 Button("Preview the glow") { SiriGlowController.shared.preview() }
+            }
+        }
+    }
+}
+
+// MARK: - Island & Tools (4.0)
+
+struct ToolsPage: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var clips = ClipboardHistory.shared
+    @ObservedObject var awake = KeepAwake.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard("Dynamic Island") {
+                Toggle("Show a Dynamic Island at the top of the screen", isOn: $prefs.dynamicIsland)
+                Hint("It springs open for a moment when a song changes, the charger goes in or out, Keep Awake switches, or an update is ready. Just like the iPhone.")
+                Picker("Style", selection: $prefs.islandStyle) {
+                    Text("Black").tag("black")
+                    Text("Glass").tag("glass")
+                }
+                .pickerStyle(SegmentedPickerStyle())
+                .frame(width: 240)
+                Button("Try it") {
+                    IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Hello from GlassMac",
+                                                            subtitle: "This is your Dynamic Island", tint: .cyan,
+                                                            progress: 0.72))
+                }
+            }
+            SettingsCard("App launcher") {
+                Hint("A full-screen glass grid of all your apps, like Launchpad. Type to search, use the arrow keys, press Return to open.")
+                ShortcutRow(name: "Open the launcher", keys: "⌥Space")
+                Toggle("Show the Apps button in the dock", isOn: $prefs.dockLauncherButton)
+            }
+            SettingsCard("Clipboard history") {
+                Toggle("Remember what I copy", isOn: $prefs.clipboardHistory)
+                Hint("Keeps your last 60 copied texts (pin the ones you want to keep). Passwords from password managers are skipped, and nothing leaves your Mac.")
+                ShortcutRow(name: "Open clipboard history", keys: "⌃⌥V")
+                HStack {
+                    Text(clips.items.isEmpty ? "Nothing saved yet" : "\(clips.items.count) saved")
+                        .font(.system(size: 12)).foregroundColor(.secondary)
+                    Spacer()
+                    Button("Clear unpinned") { clips.clearUnpinned() }
+                }
+            }
+            SettingsCard("Menu bar icons") {
+                Toggle("Tidy up menu bar icons", isOn: $prefs.menuBarHider)
+                Hint("Adds a ‹ button to the menu bar. Hold ⌘ and drag the icons you rarely use to the left of the small dot. Click ‹ to tuck them away and › to bring them back.")
+            }
+            SettingsCard("Top bar extras") {
+                Toggle("Keep Awake button (stops your Mac from sleeping)", isOn: $prefs.showKeepAwake)
+                Toggle("Network speed", isOn: $prefs.showNetSpeed)
+                HStack {
+                    Text(awake.isOn ? "Keep Awake is on" : "Keep Awake is off")
+                        .font(.system(size: 12)).foregroundColor(.secondary)
+                    Spacer()
+                    Button(awake.isOn ? "Turn off" : "Turn on") { awake.toggle() }
+                }
             }
         }
     }

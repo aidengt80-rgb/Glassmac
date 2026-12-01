@@ -8,7 +8,7 @@ struct VersionNote: Identifiable {
 
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "3.0.2"
+    static let fallbackVersion = "4.0"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion
@@ -16,6 +16,7 @@ enum AppInfo {
 
     /// Version history shown in Help (newest first).
     static let history: [VersionNote] = [
+        VersionNote(version: "4.0", notes: "Dynamic Island for songs, charging and updates; full-screen app launcher (⌥Space) and an Apps button in the dock; clipboard history (⌃⌥V); tidy menu bar icons; Weather widget and top bar weather; Keep Awake; network speed"),
         VersionNote(version: "3.0.2", notes: "Music player corners line up: artwork corners follow the glass, album colours stay inside the edges"),
         VersionNote(version: "3.0.1", notes: "Clear \"Install update now\" buttons in Help and the ✨ menu"),
         VersionNote(version: "3.0", notes: "Window snapping with glass previews, ⌃⌥ shortcuts, layout picker and window switcher; Apple Music & Spotify player in the top bar, big glass player and Now Playing widget; Siri rainbow glow; widgets never overlap"),

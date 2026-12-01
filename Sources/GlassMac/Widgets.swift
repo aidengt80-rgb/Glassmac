@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case greeting, nowPlaying, clock, calendar, battery, system, storage, note
+    case greeting, nowPlaying, weather, clock, calendar, battery, system, storage, note
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .battery: return "Battery"
         case .system: return "System"
         case .note: return "Sticky Note"
+        case .weather: return "Weather"
         }
     }
 
@@ -29,6 +30,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .battery: return "battery.100"
         case .system: return "cpu"
         case .note: return "note.text"
+        case .weather: return "cloud.sun"
         }
     }
 
@@ -43,6 +45,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .battery: return CGSize(width: 230, height: 110)
         case .system: return CGSize(width: 230, height: 120)
         case .note: return CGSize(width: 230, height: 180)
+        case .weather: return CGSize(width: 260, height: 120)
         }
     }
 
@@ -57,6 +60,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
 struct WidgetCard<Content: View>: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var media = MediaController.shared
+    @ObservedObject var weather = WeatherService.shared
     let kind: WidgetKind
     let content: Content
     @State private var appeared = false
@@ -66,13 +70,21 @@ struct WidgetCard<Content: View>: View {
         self.content = content()
     }
 
+    private var glowColors: [Color] {
+        switch kind {
+        case .nowPlaying: return media.artworkColors
+        case .weather: return weather.temperature == nil ? [] : weather.colors
+        default: return []
+        }
+    }
+
     var body: some View {
         content
             .padding(16)
             .frame(width: kind.size.width, height: kind.size.height, alignment: .topLeading)
             .foregroundColor(.primary)
             .liquidGlass(radius: CGFloat(prefs.cornerRadius), draggable: true, shadow: 12,
-                         glow: kind == .nowPlaying ? media.artworkColors : [])
+                         glow: glowColors)
             .scaleEffect(appeared ? 1 : 0.9)
             .opacity(appeared ? 1 : 0)
             .padding(WidgetKind.margin)
@@ -96,6 +108,7 @@ struct WidgetView: View {
             case .battery: BatteryWidget()
             case .system: SystemWidget()
             case .note: NoteWidget()
+            case .weather: WeatherWidget()
             }
         }
     }
