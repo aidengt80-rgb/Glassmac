@@ -736,7 +736,7 @@ struct ToolsPage: View {
                 .frame(width: 240)
                 Button("Try it") {
                     IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Hello from GlassMac",
-                                                            subtitle: "This is your Dynamic Island", tint: .cyan,
+                                                            subtitle: "This is your Dynamic Island", tint: Color(red: 0.35, green: 0.85, blue: 1.0),
                                                             progress: 0.72))
                 }
             }

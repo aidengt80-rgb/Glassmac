@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .receive(on: RunLoop.main)
             .sink { charging in
                 let pct = SystemStats.shared.batteryPercent ?? 0
-                IslandCenter.shared.show(IslandActivity(symbol: charging ? "bolt.fill" : "battery.75",
+                IslandCenter.shared.show(IslandActivity(symbol: charging ? "bolt.fill" : "battery.25",
                                                         title: charging ? "Charging" : "On battery",
                                                         subtitle: "\(pct)%",
                                                         tint: charging ? .green : .white,
@@ -222,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if case .available = state {
                     IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "GlassMac update ready",
                                                             subtitle: Prefs.shared.autoUpdate ? "Installing by itself…" : "Open the menu to install",
-                                                            tint: .cyan))
+                                                            tint: Color(red: 0.35, green: 0.85, blue: 1.0)))
                 }
             }
             .store(in: &cancellables)
@@ -234,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if seen != nil {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                     IslandCenter.shared.show(IslandActivity(symbol: "sparkles", title: "Welcome to GlassMac \(AppInfo.version)",
-                                                            subtitle: "See what's new in Help", tint: .cyan), seconds: 4.5)
+                                                            subtitle: "See what's new in Help", tint: Color(red: 0.35, green: 0.85, blue: 1.0)), seconds: 4.5)
                 }
             }
         }

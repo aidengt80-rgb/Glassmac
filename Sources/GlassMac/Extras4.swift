@@ -72,7 +72,7 @@ final class KeepAwake: ObservableObject {
                                              IOPMAssertionLevel(kIOPMAssertionLevelOn),
                                              "GlassMac Keep Awake" as CFString, &assertion)
         isOn = ok == kIOReturnSuccess
-        if isOn { IslandCenter.shared.show(IslandActivity(symbol: "cup.and.saucer.fill", title: "Keep Awake on", subtitle: "Your Mac won't sleep", tint: .orange)) }
+        if isOn { IslandCenter.shared.show(IslandActivity(symbol: "eye.fill", title: "Keep Awake on", subtitle: "Your Mac won't sleep", tint: .orange)) }
     }
 
     func stop() {

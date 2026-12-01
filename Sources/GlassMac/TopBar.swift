@@ -98,7 +98,7 @@ struct TopBarView: View {
                 .frame(minWidth: 62, alignment: .trailing)
             }
             if prefs.showKeepAwake {
-                Image(systemName: awake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
+                Image(systemName: awake.isOn ? "eye.fill" : "eye")
                     .foregroundColor(awake.isOn ? .orange : .primary)
                     .modifier(BarItem(action: { KeepAwake.shared.toggle() }))
                     .help(awake.isOn ? "Keep Awake is on (click to turn off)" : "Keep your Mac awake")
