@@ -127,6 +127,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
             return item
         case toolsID:
             return group(identifier, [
+                button("opticaldisc", #selector(vinyl)),
                 button("wind", #selector(cleanUp)),
                 button("square.grid.3x3.fill", #selector(openApps)),
                 button("eye", #selector(keepAwake)),
@@ -170,6 +171,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     @objc private func next() { MediaController.shared.next() }
     @objc private func volumeChanged(_ sender: NSSliderTouchBarItem) { AudioMixer.shared.setOutput(sender.slider.doubleValue) }
     @objc private func cleanUp() { CleanUp.run() }
+    @objc private func vinyl() { VinylMode.shared.toggle() }
     @objc private func keepAwake() { KeepAwake.shared.toggle() }
     @objc private func openApps() { dismiss(); onOpenApps?() }
     @objc private func clipboard() { dismiss(); onOpenClipboard?() }

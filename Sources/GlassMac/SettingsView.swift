@@ -822,6 +822,9 @@ struct MediaPage: View {
                 }
                 Hint("Click the mini player for the big glass player with artwork, scrubbing, volume and shuffle. ⌃⌥P plays or pauses from anywhere. The first time, macOS asks if GlassMac may control Music: click OK.")
             }
+            SettingsCard("Vinyl Mode") {
+                VinylSettings()
+            }
             SettingsCard("Siri glow") {
                 Toggle("Rainbow glow around the screen while Siri is listening", isOn: $prefs.siriGlow)
                 Picker("Colours", selection: $prefs.siriPalette) {

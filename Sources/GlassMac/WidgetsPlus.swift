@@ -12,7 +12,7 @@ struct WidgetPreset: Identifiable {
     var id: String { name }
 
     static let all: [WidgetPreset] = [
-        WidgetPreset(name: "Music Lover", emoji: "🎧", blurb: "Spinning vinyl, the player and a mixer",
+        WidgetPreset(name: "Music Lover", emoji: "🎧", blurb: "Vinyl, the player and a mixer. Try Vinyl Mode too (⌃⌥R)",
                      kinds: [.vinyl, .nowPlaying, .mixer, .clock]),
         WidgetPreset(name: "News Lover", emoji: "📰", blurb: "Headlines, weather and your day",
                      kinds: [.news, .weather, .clock, .calendar]),

@@ -2,6 +2,17 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## What's new in 4.3: Vinyl Mode 🎶
+
+Press ⌃⌥R (or ✨ → Vinyl Mode, or the record button on the Touch Bar) and your Mac becomes a record player:
+
+- A walnut turntable on your desktop. The record spins up when music plays and slowly winds down when it stops, with your album art as the label.
+- A brass tonearm that swings onto the record when you press play and lifts off when you pause.
+- Drag the record round to scrub through the song.
+- A record-sleeve card shows the track, and brass knobs control playback.
+- Warm lamp light and film grain over the whole screen, tinted by the album's colours, with the glass switching to walnut and brass.
+- Optional soft crackle, and a full-screen listening view when you step away.
+
 ## What's new in 4.2
 
 - **9 new widgets:** News (BBC, NPR, The Verge, Hacker News, 9to5Mac), Audio Mixer, Vinyl (your album art on a spinning record), Focus Timer, Countdown, World Clock, Analog Clock, Daily Quote and Network.

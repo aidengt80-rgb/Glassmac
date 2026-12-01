@@ -3,7 +3,7 @@ import Combine
 
 /// Colour themes for the glass.
 enum GlassTint: String, CaseIterable, Identifiable {
-    case clear, ocean, lavender, rose, mint, sunset, graphite, wallpaper
+    case clear, ocean, lavender, rose, mint, sunset, graphite, walnut, wallpaper
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -17,6 +17,7 @@ enum GlassTint: String, CaseIterable, Identifiable {
         case .mint:     return [Color(red: 0.20, green: 0.85, blue: 0.65), Color(red: 0.55, green: 0.95, blue: 0.80)]
         case .sunset:   return [Color(red: 1.00, green: 0.50, blue: 0.20), Color(red: 0.95, green: 0.30, blue: 0.55)]
         case .graphite: return [Color(red: 0.25, green: 0.27, blue: 0.30), Color(red: 0.50, green: 0.52, blue: 0.56)]
+        case .walnut:   return [Color(red: 0.55, green: 0.33, blue: 0.18), Color(red: 0.85, green: 0.66, blue: 0.35)]
         case .wallpaper: return [Color(red: 0.45, green: 0.55, blue: 0.75), Color(red: 0.70, green: 0.60, blue: 0.80)]  // replaced by real wallpaper colours
         }
     }
@@ -108,6 +109,13 @@ final class Prefs: ObservableObject {
     @Published var focusBreakMinutes: Int { didSet { d.set(focusBreakMinutes, forKey: "focusBreakMinutes") } }
     @Published var touchBarButton: Bool { didSet { d.set(touchBarButton, forKey: "touchBarButton") } }
     @Published var worldClocks: [String] { didSet { d.set(worldClocks, forKey: "worldClocks") } }
+    // 4.3 Vinyl Mode
+    @Published var vinylCrackle: Bool { didSet { d.set(vinylCrackle, forKey: "vinylCrackle") } }
+    @Published var vinylCrackleVolume: Double { didSet { d.set(vinylCrackleVolume, forKey: "vinylCrackleVolume") } }
+    @Published var vinylRoomGlow: Bool { didSet { d.set(vinylRoomGlow, forKey: "vinylRoomGlow") } }
+    @Published var vinylWalnutTheme: Bool { didSet { d.set(vinylWalnutTheme, forKey: "vinylWalnutTheme") } }
+    @Published var vinylIdleMinutes: Double { didSet { d.set(vinylIdleMinutes, forKey: "vinylIdleMinutes") } }
+    @Published var vinylIdleScreen: Bool { didSet { d.set(vinylIdleScreen, forKey: "vinylIdleScreen") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -203,7 +211,13 @@ final class Prefs: ObservableObject {
             "focusMinutes": 25,
             "focusBreakMinutes": 5,
             "touchBarButton": true,
-            "worldClocks": ["America/New_York", "Europe/London", "Asia/Tokyo"]
+            "worldClocks": ["America/New_York", "Europe/London", "Asia/Tokyo"],
+            "vinylCrackle": true,
+            "vinylCrackleVolume": 0.35,
+            "vinylRoomGlow": true,
+            "vinylWalnutTheme": true,
+            "vinylIdleMinutes": 3.0,
+            "vinylIdleScreen": true
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -274,6 +288,12 @@ final class Prefs: ObservableObject {
         focusBreakMinutes = d.integer(forKey: "focusBreakMinutes")
         touchBarButton = d.bool(forKey: "touchBarButton")
         worldClocks = d.stringArray(forKey: "worldClocks") ?? []
+        vinylCrackle = d.bool(forKey: "vinylCrackle")
+        vinylCrackleVolume = d.double(forKey: "vinylCrackleVolume")
+        vinylRoomGlow = d.bool(forKey: "vinylRoomGlow")
+        vinylWalnutTheme = d.bool(forKey: "vinylWalnutTheme")
+        vinylIdleMinutes = d.double(forKey: "vinylIdleMinutes")
+        vinylIdleScreen = d.bool(forKey: "vinylIdleScreen")
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

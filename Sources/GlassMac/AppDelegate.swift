@@ -158,7 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard Prefs.shared.clipboardHistory else { return }
                 self?.toggleClipboard()
             },
-            HotKey(keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey, id: 202) { CleanUp.run() }
+            HotKey(keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey, id: 202) { CleanUp.run() },
+            HotKey(keyCode: kVK_ANSI_R, modifiers: controlKey | optionKey, id: 203) { VinylMode.shared.toggle() }
         ]
 
         // New city or units → fetch the weather again (after you stop typing).
@@ -347,6 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateItem.isHidden = true
         menu.addItem(withTitle: "Open Apps   ⌥Space", action: #selector(toggleLauncher), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Clipboard History   ⌃⌥V", action: #selector(toggleClipboard), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Vinyl Mode   ⌃⌥R", action: #selector(toggleVinyl), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Clean Up (close other apps)   ⌃⌥K", action: #selector(cleanUpNow), keyEquivalent: "").target = self
         keepAwakeItem = menu.addItem(withTitle: "Keep Mac Awake", action: #selector(toggleKeepAwake), keyEquivalent: "")
         keepAwakeItem.target = self
@@ -590,6 +592,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func cleanUpNow() { CleanUp.run() }
+    @objc private func toggleVinyl() { VinylMode.shared.toggle() }
 
     @objc private func screensChanged() {
         layoutIsland()
