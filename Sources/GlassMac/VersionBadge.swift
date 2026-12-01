@@ -8,7 +8,7 @@ struct VersionNote: Identifiable {
 
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "2.5"
+    static let fallbackVersion = "2.5.1"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion
@@ -16,6 +16,7 @@ enum AppInfo {
 
     /// Version history shown in Help (newest first).
     static let history: [VersionNote] = [
+        VersionNote(version: "2.5.1", notes: "Full-screen apps work normally again: GlassMac steps aside so you can leave full screen"),
         VersionNote(version: "2.5", notes: "Glass dock handle at the bottom of the screen, Help page with version info and history"),
         VersionNote(version: "2.1", notes: "Calmer dock that waits for the mouse, self-updating, Apple's Dock stays hidden"),
         VersionNote(version: "2.0", notes: "One-click setup, 8 themes, glass settings window, Downloads & Trash, ⌥⌘G, new widgets"),

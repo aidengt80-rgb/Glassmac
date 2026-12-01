@@ -136,7 +136,8 @@ final class GlassPanel: NSPanel {
         hasShadow = false
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        // No .fullScreenAuxiliary: GlassMac stays out of full-screen apps so their own top edge (and the green button) still works.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
     }
 
     override var canBecomeKey: Bool { allowsKey }

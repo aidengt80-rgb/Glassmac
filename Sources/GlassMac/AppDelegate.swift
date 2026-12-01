@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dockLeftAt: Date?
     private var dockEdgeSince: Date?
     private var dockHandle: GlassPanel?
+    private var topBarYielding = false   // full-width bar steps aside when a window reaches the top of the screen
+    private var yieldCheckTick = 0
     private var dockHandleShown = false
     private var mouseTimer: Timer?
     private var versionBadge: GlassPanel?
@@ -303,7 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         topBarShownFrame = frame
         if let panel = topBar { place(panel, shown: frame, hidden: topBarHiddenFrame(frame, screen),
-                                      visible: !prefs.autoHideTopBar || topBarRevealed, animated: false) }
+                                      visible: (!prefs.autoHideTopBar || topBarRevealed) && !topBarYielding, animated: false) }
     }
 
     private func layoutDock() {
@@ -361,6 +363,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: Auto-hide
+
+    /// True when the frontmost app has a normal window whose top sits under the full-width bar.
+    private func frontWindowTouchesTop(screen: NSScreen) -> Bool {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              pid != ProcessInfo.processInfo.processIdentifier,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return false }
+        for info in list {
+            guard let owner = info[kCGWindowOwnerPID as String] as? Int32, owner == pid,
+                  let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
+                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: boundsDict as CFDictionary)
+            else { continue }
+            // Window coordinates start at the top-left of the main screen.
+            if bounds.height > 100 && bounds.minY < TopBarView.fullHeight - 1 { return true }
+        }
+        return false
+    }
 
     private func topBarHiddenFrame(_ f: NSRect, _ screen: NSScreen) -> NSRect {
         NSRect(x: f.minX, y: screen.frame.maxY + 2, width: f.width, height: f.height)   // just above the screen
@@ -462,6 +482,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     updateDockHandle()
                 }
             }
+        }
+
+        // Full-width bar: if the front window goes all the way to the top of the screen,
+        // step aside so its title bar and its red/yellow/green buttons stay reachable.
+        yieldCheckTick += 1
+        if yieldCheckTick % 5 == 0, let panel = topBar, prefs.topBarStyle == "full", !prefs.autoHideTopBar {
+            let shouldYield = frontWindowTouchesTop(screen: screen)
+            if shouldYield != topBarYielding {
+                topBarYielding = shouldYield
+                place(panel, shown: topBarShownFrame, hidden: topBarHiddenFrame(topBarShownFrame, screen),
+                      visible: !shouldYield, animated: true)
+            }
+        } else if topBarYielding && (prefs.topBarStyle != "full" || prefs.autoHideTopBar) {
+            topBarYielding = false
         }
 
         // Top bar: appears when the mouse touches the top edge above it, stays while the mouse is over it.
