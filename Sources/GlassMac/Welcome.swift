@@ -140,9 +140,59 @@ enum GlassWindow {
         w.isOpaque = false
         w.backgroundColor = .clear
         w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: content)
+        // A glass ✕ in the top-right corner too, in case the coloured buttons are hard to reach.
+        let closeable = ZStack(alignment: .topTrailing) {
+            content
+            GlassCloseButton { [weak w] in w?.performClose(nil) }
+                .padding(14)
+        }
+        w.contentView = NSHostingView(rootView: closeable)
         w.setContentSize(size)
+        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton] {
+            w.standardWindowButton(kind)?.isHidden = false
+            w.standardWindowButton(kind)?.isEnabled = true
+        }
         w.center()
+        GlassWindow.installKeys()
         return w
+    }
+
+    private static var keyMonitor: Any?
+
+    /// ⌘W and Esc close GlassMac's windows (GlassMac has no menu bar of its own, so add these by hand).
+    static func installKeys() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let w = NSApp.keyWindow, w.styleMask.contains(.titled) else { return event }
+            let cmd: Bool = event.modifierFlags.contains(.command)
+            let isW: Bool = event.charactersIgnoringModifiers?.lowercased() == "w"
+            let isEsc: Bool = event.keyCode == 53
+            // Esc only when you aren't typing in a text field.
+            let typing: Bool = w.firstResponder is NSTextView
+            if (cmd && isW) || (isEsc && !typing) {
+                w.performClose(nil)
+                return nil
+            }
+            return event
+        }
+    }
+}
+
+struct GlassCloseButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Image(systemName: "xmark")
+            .font(.system(size: 11, weight: .bold))
+            .frame(width: 26, height: 26)
+            .background(GlassBackground(radius: 13))
+            .opacity(hovering ? 1 : 0.7)
+            .scaleEffect(hovering ? 1.08 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
+            .contentShape(Circle())
+            .onHover { hovering = $0 }
+            .onTapGesture(perform: action)
+            .help("Close (⌘W)")
     }
 }

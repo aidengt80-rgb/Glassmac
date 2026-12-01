@@ -563,6 +563,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         TouchBarController.shared.setEnabled(prefs.touchBarButton)
     }
 
+    /// Widgets never hide under the glass top bar or the Dynamic Island.
+    private func keepClearOfTopBar(_ panel: GlassPanel, screen: NSScreen) {
+        let limit: CGFloat = screen.frame.maxY - 64 + WidgetKind.margin
+        var f = panel.frame
+        if f.maxY > limit {
+            f.origin.y = limit - f.height
+            panel.setFrame(f, display: false)
+        }
+    }
+
     /// New widget size: rebuild the widget windows (they keep their spots).
     private func rebuildWidgets() {
         for (_, panel) in widgets { removeWidgetPanel(panel) }
@@ -855,7 +865,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let area = screen.visibleFrame
         var created: [WidgetKind] = []
         var x = area.maxX - 10
-        var y = area.maxY - 50
+        var y = min(area.maxY - 50, screen.frame.maxY - 90)   // start below the glass top bar and island
         for kind in WidgetKind.allCases {
             let size = kind.windowSize
             let on = prefs.isWidgetOn(kind) && !focusHidden
@@ -880,6 +890,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     _ = panel.setFrameAutosaveName(name)
                     _ = panel.setFrameUsingName(name)
                     panel.setContentSize(size)
+                    keepClearOfTopBar(panel, screen: screen)
                     widgets[kind] = panel
                     created.append(kind)
                 }
