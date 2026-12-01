@@ -43,6 +43,12 @@ To start GlassMac automatically: System Settings → General → Login Items →
 
 The glass top bar and dock **auto-hide** by default: they tuck away off the screen and slide back when you push the mouse to the top or bottom edge. You can switch this off, or hide either bar completely, from the ✨ menu (**Show Top Bar**, **Auto-hide Top Bar**, **Show Dock**, **Auto-hide Dock**) or in Settings.
 
+## Automatic updates
+
+GlassMac updates itself. A few seconds after it starts, and then every 6 hours, it checks for a newer version. If it finds one, it downloads the update, rebuilds itself and restarts, and shows a small "Updating GlassMac…" message while it does. You can turn this off, or click **Check now**, under Settings → Shortcuts & Startup → Updates.
+
+Updates come from the git address in `update-source.txt`. If that file is empty, updates are switched off. If an update fails, the details are in `~/Library/Logs/GlassMac-update.log`.
+
 ## Undo everything
 
 Menu bar ✨ → **Quit and restore Mac's Dock & menu bar**.

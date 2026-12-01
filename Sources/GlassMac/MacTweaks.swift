@@ -5,6 +5,7 @@ import AppKit
 enum MacTweaks {
     /// Hides Apple's Dock (it auto-hides with a very long delay) so GlassMac's dock takes its place.
     static func hideRealDock() {
+        UserDefaults.standard.set(true, forKey: "appleDockHidden")
         run("/usr/bin/defaults", ["write", "com.apple.dock", "autohide", "-bool", "true"])
         run("/usr/bin/defaults", ["write", "com.apple.dock", "autohide-delay", "-float", "1000"])
         run("/usr/bin/killall", ["Dock"])
@@ -12,9 +13,33 @@ enum MacTweaks {
 
     /// Puts Apple's Dock back to normal.
     static func restoreRealDock() {
+        UserDefaults.standard.set(false, forKey: "appleDockHidden")
         run("/usr/bin/defaults", ["delete", "com.apple.dock", "autohide-delay"])
         run("/usr/bin/defaults", ["write", "com.apple.dock", "autohide", "-bool", "false"])
         run("/usr/bin/killall", ["Dock"])
+    }
+
+    /// If you hid Apple's Dock but something (a macOS update, another app) undid it, hide it again.
+    static func reapplyIfNeeded() {
+        guard UserDefaults.standard.bool(forKey: "appleDockHidden") else { return }
+        let delay = Double(output("/usr/bin/defaults", ["read", "com.apple.dock", "autohide-delay"]) ?? "") ?? 0
+        let autohide = output("/usr/bin/defaults", ["read", "com.apple.dock", "autohide"]) ?? "0"
+        if delay < 100 || autohide != "1" { hideRealDock() }
+    }
+
+    /// Runs a command and returns what it printed (trimmed), or nil if it failed.
+    static func output(_ path: String, _ args: [String]) -> String? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { return nil }
+        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Turns macOS's "Automatically hide and show the menu bar" on or off.

@@ -1,0 +1,3 @@
+# Where GlassMac downloads updates from: a git repository URL on the first non-# line.
+# Leave it empty to turn updates off.
+

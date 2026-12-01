@@ -454,6 +454,7 @@ struct ExtrasPage: View {
                     Hint("To start GlassMac automatically: System Preferences → Users & Groups → Login Items → + → GlassMac.")
                 }
             }
+            UpdatesCard()
             SettingsCard("Welcome screen") {
                 Button("Show the welcome screen again") { onShowWelcome() }
             }
@@ -481,6 +482,39 @@ struct AboutPage: View {
             SettingsCard("Undo everything") {
                 Hint("GlassMac never changes system files. To put your Mac back how it was, choose ✨ → “Quit and restore Mac's Dock & menu bar”.")
             }
+        }
+    }
+}
+
+struct UpdatesCard: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var updater = Updater.shared
+
+    var body: some View {
+        SettingsCard("Updates") {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                Text(updater.statusText).fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle("Update automatically (checks every few hours)", isOn: $prefs.autoUpdate)
+            HStack {
+                Button("Check now") { updater.check() }
+                    .disabled(updater.state == .checking || updater.state == .installing)
+                if updater.isAvailable {
+                    Button("Update now") { updater.install() }
+                }
+            }
+            Hint("GlassMac downloads the newest version, rebuilds itself and restarts. Your settings and widgets stay as they are.")
+        }
+    }
+
+    private var icon: String {
+        switch updater.state {
+        case .upToDate: return "checkmark.circle.fill"
+        case .available: return "arrow.down.circle.fill"
+        case .installing, .checking: return "arrow.triangle.2.circlepath"
+        case .failed, .notSetUp: return "exclamationmark.triangle"
+        case .idle: return "clock"
         }
     }
 }

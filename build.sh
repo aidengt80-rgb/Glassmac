@@ -20,7 +20,15 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/GlassMac "$APP/Contents/MacOS/GlassMac"
 cp Info.plist "$APP/Contents/Info.plist"
+# Remember where the source lives, so GlassMac can update itself later.
+pwd > "$APP/Contents/Resources/source-path.txt"
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+
+# Quit the old copy first, otherwise "open" would just bring the old one forward.
+if pgrep -x GlassMac >/dev/null 2>&1; then
+  pkill -x GlassMac || true
+  sleep 1
+fi
 
 # Put it in your Applications folder so it is easy to find.
 rm -rf "/Applications/$APP" 2>/dev/null || true

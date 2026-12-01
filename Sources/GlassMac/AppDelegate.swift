@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dockRevealed = false
     private var topBarLeftAt: Date?
     private var dockLeftAt: Date?
+    private var dockEdgeSince: Date?
     private var mouseTimer: Timer?
     private var versionBadge: GlassPanel?
     private var badgeShown = false
@@ -83,6 +84,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         if prefs.glassTint == .wallpaper { WallpaperColors.refresh(prefs) }
+        MacTweaks.reapplyIfNeeded()   // keep Apple's Dock tucked away if you chose to hide it
+
+        // Self-updating: check now and then, install quietly, restart.
+        Updater.shared.onInstallStarting = { [weak self] in
+            self?.showToast("Updating GlassMac… it will restart in a moment ✨")
+        }
+        Updater.shared.start()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -157,6 +165,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         welcomeWindow = w
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Toast (small glass message at the top of the screen)
+
+    private var toast: GlassPanel?
+
+    func showToast(_ text: String, seconds: TimeInterval = 6) {
+        guard let screen = mainScreen else { return }
+        toast?.orderOut(nil)
+        let panel = GlassPanel(level: .statusBar)
+        panel.ignoresMouseEvents = true
+        panel.contentView = NSHostingView(rootView: ToastView(text: text))
+        let size = NSSize(width: 460, height: 80)
+        panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.visibleFrame.maxY - size.height - 30,
+                              width: size.width, height: size.height), display: true)
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.25
+            panel.animator().alphaValue = 1
+        }
+        toast = panel
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self, weak panel] in
+            guard let panel = panel else { return }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.3
+                panel.animator().alphaValue = 0
+            }, completionHandler: {
+                panel.orderOut(nil)
+                if self?.toast === panel { self?.toast = nil }
+            })
+        }
     }
 
     // MARK: Calendar dropdown (click the time in the top bar)
@@ -340,14 +380,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let mouse = NSEvent.mouseLocation
         updateVersionBadge(mouse: mouse, screen: screen)
         let edge: CGFloat = 3
-        let hideDelay: TimeInterval = 0.5
+        let hideDelay: TimeInterval = 0.35
+        let dockDwell: TimeInterval = 0.25   // rest the mouse at the bottom this long before the dock appears
 
-        // Dock: appears when the mouse touches the bottom edge under it, stays while the mouse is over it.
+        // Dock: appears only after the mouse rests on the bottom edge under it,
+        // stays while the mouse is over the dock itself, and tucks away as soon as you leave.
         if let panel = dock, prefs.autoHideDock {
             let atEdge = mouse.y <= screen.frame.minY + edge
-                && mouse.x >= dockShownFrame.minX && mouse.x <= dockShownFrame.maxX
-            let over = dockShownFrame.insetBy(dx: 0, dy: -4).contains(mouse)
-            if atEdge || (dockRevealed && over) {
+                && mouse.x >= dockShownFrame.minX + 30 && mouse.x <= dockShownFrame.maxX - 30
+            if atEdge {
+                if dockEdgeSince == nil { dockEdgeSince = Date() }
+            } else {
+                dockEdgeSince = nil
+            }
+            let dwelled = dockEdgeSince.map { Date().timeIntervalSince($0) >= dockDwell } ?? false
+            // Only the glass part (plus room for a magnified icon), not the whole see-through window.
+            let size = CGFloat(prefs.dockIconSize)
+            let dockZone = NSRect(x: dockShownFrame.minX + 24, y: dockShownFrame.minY,
+                                  width: dockShownFrame.width - 48,
+                                  height: size * (prefs.dockMagnify ? DockView.magnification : 1) + 40)
+            let over = dockZone.contains(mouse)
+            if dwelled || (dockRevealed && (over || atEdge)) {
                 dockLeftAt = nil
                 if !dockRevealed {
                     dockRevealed = true
