@@ -120,6 +120,7 @@ struct GlassPress: ViewModifier {
 final class DragNSView: NSView {
     override var mouseDownCanMoveWindow: Bool { true }
     override func mouseDown(with event: NSEvent) {
+        WidgetGrid.shared.dragBegan(window)
         window?.performDrag(with: event)
     }
 }

@@ -22,7 +22,13 @@ final class MediaController: ObservableObject {
     @Published var artist = ""
     @Published var album = ""
     @Published var duration: Double = 0
-    @Published var position: Double = 0
+    @Published var position: Double = 0 { didSet { positionStamp = Date() } }
+    private(set) var positionStamp = Date()
+    /// The playback position right now, filled in between the once-a-second polls.
+    var livePosition: Double {
+        guard isPlaying else { return position }
+        return min(max(duration, position), position + Date().timeIntervalSince(positionStamp))
+    }
     @Published var volume: Double = 50
     @Published var shuffle = false
     @Published var artwork: NSImage?

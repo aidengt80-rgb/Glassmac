@@ -440,6 +440,7 @@ struct WidgetsPage: View {
                 }
                 .pickerStyle(SegmentedPickerStyle())
                 .frame(width: 330)
+                WidgetGridSettings()
             }
             SettingsCard("All widgets") {
                 LazyVGrid(columns: columns, spacing: 12) {
@@ -845,6 +846,9 @@ struct MediaPage: View {
             SettingsCard("Vinyl Mode") {
                 VinylSettings()
             }
+            SettingsCard("Album wallpaper & lyrics") {
+                AlbumVibeSettings()
+            }
             SettingsCard("Siri glow") {
                 Toggle("Rainbow glow around the screen while Siri is listening", isOn: $prefs.siriGlow)
                 Picker("Colours", selection: $prefs.siriPalette) {
@@ -1028,6 +1032,38 @@ struct DesktopIconsToggle: View {
                 MacTweaks.setDesktopIconsHidden(v)
             }))
             Hint("Keeps your wallpaper clean. Nothing is moved or deleted: your files stay in Finder → Desktop. Shortcut: ✨ menu → Hide Desktop Icons.")
+        }
+    }
+}
+
+struct WidgetGridSettings: View {
+    @ObservedObject var prefs = Prefs.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Snap widgets to a grid", isOn: $prefs.widgetGrid)
+            if prefs.widgetGrid {
+                Stepper("Grid spacing: \(Int(prefs.widgetGridSize)) points", value: $prefs.widgetGridSize, in: 12...64, step: 4)
+                Hint("Faint dots show the grid while you drag. Let go and the widget clicks into place.")
+            }
+        }
+    }
+}
+
+struct AlbumVibeSettings: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var lyrics = Lyrics.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Album wallpaper: set my desktop picture to match the song", isOn: $prefs.albumWallpaper)
+            Hint("A soft, colour-graded version of the cover that changes with each song. Your own wallpaper is saved and comes back when you turn this off or quit GlassMac.")
+            Toggle("Show the lyrics on my wallpaper, line by line", isOn: $prefs.desktopLyrics)
+            LabeledSlider(label: "Lyrics size", left: "Small", right: "Huge", value: $prefs.lyricsSize, range: 0.6...1.6)
+            Hint("Synced lyrics come from LRCLIB, a free open lyrics library (only the song, artist and album are sent). Not every song has them, especially new or rare ones.")
+            if !lyrics.status.isEmpty {
+                Text(lyrics.status).font(.system(size: 11)).foregroundColor(.secondary)
+            }
         }
     }
 }

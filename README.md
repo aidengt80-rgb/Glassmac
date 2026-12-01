@@ -2,6 +2,13 @@
 
 A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
+## What's new in 4.8: the Listening Room 🎧
+- **Vinyl Mode redesigned.** The album flows across the whole screen, slowly turning and breathing with the beat. The record slides out of its sleeve when you press play, and the lyrics roll by beside it. The classic turntable is still there under Settings → Media → Vinyl Mode → Look.
+- **Diffused Touch Bar glow**, edge to edge, like an RGB light bar behind frosted acrylic. Tap it to play or pause, swipe to skip, and hold it for the controls.
+- **Album wallpaper.** Your real desktop picture matches the song, and your own wallpaper comes back when you turn it off.
+- **Lyrics on your wallpaper**, synced line by line (from LRCLIB).
+- **Widgets snap to a grid**, with faint dots showing while you drag.
+
 ## What's new in 4.3: Vinyl Mode 🎶
 
 Press ⌃⌥R (or ✨ → Vinyl Mode, or the record button on the Touch Bar) and your Mac becomes a record player:

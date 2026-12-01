@@ -129,6 +129,14 @@ final class Prefs: ObservableObject {
     @Published var vinylLevelSource: String { didSet { d.set(vinylLevelSource, forKey: "vinylLevelSource") } }
     @Published var vinylMeters: Bool { didSet { d.set(vinylMeters, forKey: "vinylMeters") } }
     @Published var vinylTouchBar: Bool { didSet { d.set(vinylTouchBar, forKey: "vinylTouchBar") } }
+    // 4.8
+    @Published var vinylStyle: String { didSet { d.set(vinylStyle, forKey: "vinylStyle") } }   // room, turntable
+    @Published var vinylLyrics: Bool { didSet { d.set(vinylLyrics, forKey: "vinylLyrics") } }
+    @Published var desktopLyrics: Bool { didSet { d.set(desktopLyrics, forKey: "desktopLyrics") } }
+    @Published var lyricsSize: Double { didSet { d.set(lyricsSize, forKey: "lyricsSize") } }
+    @Published var albumWallpaper: Bool { didSet { d.set(albumWallpaper, forKey: "albumWallpaper") } }
+    @Published var widgetGrid: Bool { didSet { d.set(widgetGrid, forKey: "widgetGrid") } }
+    @Published var widgetGridSize: Double { didSet { d.set(widgetGridSize, forKey: "widgetGridSize") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -241,7 +249,14 @@ final class Prefs: ObservableObject {
             "vinylAtmosphere": true,
             "vinylLevelSource": "beat",
             "vinylMeters": true,
-            "vinylTouchBar": true
+            "vinylTouchBar": true,
+            "vinylStyle": "room",
+            "vinylLyrics": true,
+            "desktopLyrics": false,
+            "lyricsSize": 1.0,
+            "albumWallpaper": false,
+            "widgetGrid": true,
+            "widgetGridSize": 24.0
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -329,6 +344,13 @@ final class Prefs: ObservableObject {
         vinylLevelSource = d.string(forKey: "vinylLevelSource") ?? "beat"
         vinylMeters = d.bool(forKey: "vinylMeters")
         vinylTouchBar = d.bool(forKey: "vinylTouchBar")
+        vinylStyle = d.string(forKey: "vinylStyle") ?? "room"
+        vinylLyrics = d.bool(forKey: "vinylLyrics")
+        desktopLyrics = d.bool(forKey: "desktopLyrics")
+        lyricsSize = d.double(forKey: "lyricsSize")
+        albumWallpaper = d.bool(forKey: "albumWallpaper")
+        widgetGrid = d.bool(forKey: "widgetGrid")
+        widgetGridSize = d.double(forKey: "widgetGridSize")
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

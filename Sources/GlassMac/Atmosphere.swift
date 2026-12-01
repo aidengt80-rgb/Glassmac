@@ -330,22 +330,66 @@ struct VUTick: View {
 
 // MARK: - Touch Bar light show
 
-/// Bars of light across the Touch Bar in the album's colours, rising and falling with the music.
+/// A diffused glow across the whole Touch Bar, like an RGB light bar behind frosted acrylic:
+/// soft colour gradients from the album that drift along and swell with the music.
+/// Tap it to play or pause, swipe to skip, and hold for the GlassMac controls.
 final class TouchBarLightView: NSView {
-    private var bars: [CALayer] = []
+    private let base = CAGradientLayer()
+    private var blobs: [CAGradientLayer] = []
+    private let core = CAGradientLayer()
+    private let depth = CAGradientLayer()
     private var timer: Timer?
-    static let count = 40
+    private var clock: Double = 0
+    private var flow: Double = 0
+    private var panStart: CGFloat = 0
+    var onHold: (() -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
-        for _ in 0..<TouchBarLightView.count {
-            let b = CALayer()
-            b.cornerRadius = 2
-            layer?.addSublayer(b)
-            bars.append(b)
+        guard let root = layer else { return }
+        root.backgroundColor = NSColor.black.cgColor
+        root.cornerRadius = 6
+        root.masksToBounds = true
+
+        base.startPoint = CGPoint(x: 0, y: 0.5)
+        base.endPoint = CGPoint(x: 1, y: 0.5)
+        root.addSublayer(base)
+
+        for _ in 0..<4 {
+            let g = CAGradientLayer()
+            g.type = .radial
+            g.startPoint = CGPoint(x: 0.5, y: 0.5)
+            g.endPoint = CGPoint(x: 1, y: 1)
+            root.addSublayer(g)
+            blobs.append(g)
         }
+
+        // Frosted acrylic: a soft bright core along the middle...
+        core.startPoint = CGPoint(x: 0.5, y: 0)
+        core.endPoint = CGPoint(x: 0.5, y: 1)
+        core.colors = [NSColor.white.withAlphaComponent(0).cgColor, NSColor.white.withAlphaComponent(0.22).cgColor,
+                       NSColor.white.withAlphaComponent(0).cgColor]
+        core.locations = [0.15, 0.5, 0.85]
+        root.addSublayer(core)
+        // ...and light falling off towards the top and bottom edges.
+        depth.startPoint = CGPoint(x: 0.5, y: 0)
+        depth.endPoint = CGPoint(x: 0.5, y: 1)
+        depth.colors = [NSColor.black.withAlphaComponent(0.45).cgColor, NSColor.black.withAlphaComponent(0).cgColor,
+                        NSColor.black.withAlphaComponent(0).cgColor, NSColor.black.withAlphaComponent(0.45).cgColor]
+        depth.locations = [0, 0.3, 0.7, 1]
+        root.addSublayer(depth)
+
+        let tap = NSClickGestureRecognizer(target: self, action: #selector(tapped))
+        tap.allowedTouchTypes = .direct
+        addGestureRecognizer(tap)
+        let pan = NSPanGestureRecognizer(target: self, action: #selector(panned(_:)))
+        pan.allowedTouchTypes = .direct
+        addGestureRecognizer(pan)
+        let hold = NSPressGestureRecognizer(target: self, action: #selector(held(_:)))
+        hold.allowedTouchTypes = .direct
+        hold.minimumPressDuration = 0.6
+        addGestureRecognizer(hold)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -355,6 +399,7 @@ final class TouchBarLightView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         timer?.invalidate()
+        timer = nil
         guard window != nil else {
             TouchBarController.log("Light view left the Touch Bar")
             return
@@ -368,49 +413,81 @@ final class TouchBarLightView: NSView {
         timer = t
     }
 
-    private var idleClock: Double = 0
-
-    private func draw() {
-        idleClock += 1.0 / 30.0
-        let music = MusicLevel.shared
-        let colors: [NSColor] = TouchBarLightView.palette()
-        let w: CGFloat = bounds.width / CGFloat(TouchBarLightView.count)
-        let h: CGFloat = bounds.height
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for (i, b) in bars.enumerated() {
-            // A wave that travels across, lifted by the music level and flashed by the beat.
-            let centre: Double = abs(Double(i) - Double(TouchBarLightView.count) / 2) / Double(TouchBarLightView.count)
-            let wave: Double = 0.5 + 0.5 * sin(music.time * 3 + Double(i) * 0.45)
-            var v: Double = min(1, music.level * (0.55 + 0.45 * wave) + music.beat * (0.6 - centre))
-            // Paused or quiet: a slow, gentle shimmer so the bar never looks dead.
-            let idle: Double = 0.18 + 0.14 * (0.5 + 0.5 * sin(idleClock * 1.4 + Double(i) * 0.3))
-            v = max(v, idle)
-            let barH: CGFloat = max(2, h * CGFloat(v))
-            b.frame = CGRect(x: CGFloat(i) * w + 1, y: (h - barH) / 2, width: w - 2, height: barH)
-            let c: NSColor = colors[i * colors.count / TouchBarLightView.count]
-            b.backgroundColor = c.withAlphaComponent(CGFloat(0.35 + 0.65 * v)).cgColor
+    override func layout() {
+        super.layout()
+        let w: Int = Int(bounds.width)
+        if w > 0 && w != lastLoggedWidth {
+            lastLoggedWidth = w
+            TouchBarController.log("Light view width is now \(w)")
         }
-        CATransaction.commit()
+    }
+    private var lastLoggedWidth: Int = 0
+
+    @objc private func tapped() { MediaController.shared.playPause() }
+
+    @objc private func panned(_ g: NSPanGestureRecognizer) {
+        let dx: CGFloat = g.translation(in: self).x
+        if g.state == .ended {
+            if dx > 60 { MediaController.shared.next() }
+            if dx < -60 { MediaController.shared.previous() }
+        }
     }
 
-    /// The album's colours (or warm amber), blended across the bar.
-    static func palette() -> [NSColor] {
-        var base: [NSColor] = AlbumTheme.shared.nsColors
-        if base.isEmpty {
-            base = [NSColor(red: 1, green: 0.55, blue: 0.2, alpha: 1), NSColor(red: 1, green: 0.8, blue: 0.4, alpha: 1)]
+    @objc private func held(_ g: NSPressGestureRecognizer) {
+        if g.state == .began { onHold?() }
+    }
+
+    /// A colour from the palette at a point 0...1 along it, blending smoothly and wrapping round.
+    static func sample(_ colors: [NSColor], _ t: Double) -> NSColor {
+        guard !colors.isEmpty else { return .white }
+        let n: Int = colors.count
+        var f: Double = t.truncatingRemainder(dividingBy: 1)
+        if f < 0 { f += 1 }
+        let x: Double = f * Double(n)
+        let i: Int = min(n - 1, Int(x))
+        let j: Int = (i + 1) % n
+        let frac: CGFloat = CGFloat(x - Double(i))
+        let a: NSColor = colors[i].usingColorSpace(.deviceRGB) ?? colors[i]
+        let b: NSColor = colors[j].usingColorSpace(.deviceRGB) ?? colors[j]
+        return a.blended(withFraction: frac, of: b) ?? a
+    }
+
+    private func draw() {
+        let music = MusicLevel.shared
+        let colors: [NSColor] = AlbumTheme.shared.glowColors
+        let bounds: CGRect = self.bounds
+        guard bounds.width > 0 else { return }
+        clock += 1.0 / 30.0
+        let playing: Bool = MediaController.shared.isPlaying
+        // The colours drift along faster when the music is loud; slowly breathe when paused.
+        let level: Double = playing ? music.level : 0.25 + 0.12 * sin(clock * 1.3)
+        flow += (0.0025 + 0.01 * level) * (playing ? 1 : 0.5)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        base.frame = bounds
+        var stops: [CGColor] = []
+        for k in 0..<7 {
+            stops.append(TouchBarLightView.sample(colors, flow + Double(k) / 6.0 * 0.85).cgColor)
         }
-        if base.count == 1 { base.append(base[0].blended(withFraction: 0.5, of: .white) ?? base[0]) }
-        var out: [NSColor] = []
-        let n: Int = 20
-        for k in 0..<n {
-            let f: CGFloat = CGFloat(k) / CGFloat(n - 1) * CGFloat(base.count - 1)
-            let a: Int = min(base.count - 1, Int(f))
-            let b2: Int = min(base.count - 1, a + 1)
-            let t: CGFloat = f - CGFloat(a)
-            out.append(base[a].blended(withFraction: t, of: base[b2]) ?? base[a])
+        base.colors = stops
+        base.opacity = Float(0.45 + 0.4 * level)
+
+        // Glowing hot spots that wander and swell on the beat.
+        for (i, g) in blobs.enumerated() {
+            let fi: Double = Double(i)
+            let x: CGFloat = bounds.width * CGFloat(0.5 + 0.45 * sin(clock * (0.23 + 0.07 * fi) + fi * 1.7))
+            let w: CGFloat = bounds.width * CGFloat(0.28 + 0.1 * music.beat)
+            let h: CGFloat = bounds.height * 3.2
+            g.frame = CGRect(x: x - w / 2, y: bounds.midY - h / 2, width: w, height: h)
+            let c: NSColor = TouchBarLightView.sample(colors, flow * 1.3 + fi * 0.27)
+            let strength: CGFloat = CGFloat(0.35 + 0.45 * level + 0.25 * music.beat)
+            g.colors = [c.withAlphaComponent(min(1, strength)).cgColor, c.withAlphaComponent(0).cgColor]
         }
-        return out
+        core.frame = bounds
+        core.opacity = Float(0.5 + 0.5 * level)
+        depth.frame = bounds
+        CATransaction.commit()
     }
 }
 

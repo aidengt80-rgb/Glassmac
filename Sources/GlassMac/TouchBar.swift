@@ -185,6 +185,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         tb.delegate = self
         tb.defaultItemIdentifiers = [playID, titleID, volumeID, .fixedSpaceSmall, toolsID, .fixedSpaceSmall, windowsID]
         bar = tb
+        TouchBarController.closeBoxFunction()?(true)
         presentModal(tb, what: "Full bar")
         titleTimer?.invalidate()
         titleTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.updateTitle() }
@@ -199,8 +200,10 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         if let old = lightBar { dismissModal(old) }
         let tb = NSTouchBar()
         tb.delegate = self
-        tb.defaultItemIdentifiers = [lightPlayID, lightID, lightMoreID]
+        // Only the glow, so it runs edge to edge. Tap = play/pause, swipe = skip, hold = controls.
+        tb.defaultItemIdentifiers = [lightID]
         lightBar = tb
+        TouchBarController.closeBoxFunction()?(false)
         presentModal(tb, what: "Light show")
     }
 
@@ -253,14 +256,14 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
             item.view = b
             return item
         case lightID:
-            // Flexible width: a fixed 560pt view didn't fit next to the buttons, so macOS hid it.
+            // Stretches as wide as the Touch Bar allows (it asks for far more than fits, gently).
             let item = NSCustomTouchBarItem(identifier: identifier)
-            let view = TouchBarLightView(frame: NSRect(x: 0, y: 0, width: 480, height: 30))
+            let view = TouchBarLightView(frame: NSRect(x: 0, y: 0, width: 1000, height: 30))
+            view.onHold = { [weak self] in self?.showControlsFromLights() }
             view.translatesAutoresizingMaskIntoConstraints = false
-            view.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
-            view.widthAnchor.constraint(lessThanOrEqualToConstant: 520).isActive = true
-            let want = view.widthAnchor.constraint(equalToConstant: 520)
-            want.priority = NSLayoutConstraint.Priority(250)
+            view.widthAnchor.constraint(greaterThanOrEqualToConstant: 300).isActive = true
+            let want = view.widthAnchor.constraint(equalToConstant: 1100)
+            want.priority = NSLayoutConstraint.Priority(500)
             want.isActive = true
             view.heightAnchor.constraint(equalToConstant: 30).isActive = true
             item.view = view
@@ -336,7 +339,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     @objc private func cleanUp() { CleanUp.run() }
     @objc private func vinyl() { VinylMode.shared.toggle() }
     @objc private func keepAwake() { KeepAwake.shared.toggle() }
-    @objc private func showControlsFromLights() {
+    @objc func showControlsFromLights() {
         if let tb = lightBar { dismissModal(tb) }
         lightBar = nil
         showFullBar()

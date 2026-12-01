@@ -178,6 +178,22 @@ struct TurntableScene: View {
     var onExit: () -> Void
 
     var body: some View {
+        Group {
+            if prefs.vinylStyle == "turntable" {
+                classic
+            } else {
+                ListeningRoom(onExit: onExit)
+            }
+        }
+        .colorScheme(.dark)
+        .onAppear {
+            textures.prepare()
+            theme.update()
+        }
+    }
+
+    /// The 4.4–4.7 look: a full turntable on a desk.
+    private var classic: some View {
         GeometryReader { geo in
             ZStack {
                 RoomBackdrop()
@@ -190,11 +206,6 @@ struct TurntableScene: View {
                 }
                 GrainView().opacity(0.06)
             }
-        }
-        .colorScheme(.dark)
-        .onAppear {
-            textures.prepare()
-            theme.update()
         }
     }
 
@@ -933,13 +944,20 @@ struct VinylSettings: View {
                     .buttonStyle(GlassButtonStyle(prominent: true))
                 Text("or press ⌃⌥R anywhere").font(.system(size: 11)).foregroundColor(.secondary)
             }
-            Hint("Your desktop becomes a turntable made from your album cover: every surface, light and knob takes its colours from the art and changes with each song. The record spins with the music, the tonearm drops when you press play, and you can drag the record to scrub.")
+            Hint("The whole screen becomes the album: its colours flow behind everything and breathe with the beat, the record slides out of its sleeve when you press play, and the lyrics roll by. Drag the record to scrub.")
             Toggle("Crackle sound while music plays", isOn: $prefs.vinylCrackle)
             if prefs.vinylCrackle {
                 LabeledSlider(label: "Crackle volume", left: "Faint", right: "Loud", value: $prefs.vinylCrackleVolume, range: 0.05...1)
             }
             Toggle("Warm lamp light over the whole screen", isOn: $prefs.vinylRoomGlow)
             AtmosphereSettings()
+            Picker("Look", selection: $prefs.vinylStyle) {
+                Text("Listening room").tag("room")
+                Text("Turntable").tag("turntable")
+            }
+            .pickerStyle(SegmentedPickerStyle())
+            .frame(width: 300)
+            Toggle("Show the lyrics beside the record (Listening room)", isOn: $prefs.vinylLyrics)
             Toggle("Tint the glass with the album's colours", isOn: $prefs.vinylWalnutTheme)
             Toggle("Show the turntable full screen when I'm away", isOn: $prefs.vinylIdleScreen)
             if prefs.vinylIdleScreen {

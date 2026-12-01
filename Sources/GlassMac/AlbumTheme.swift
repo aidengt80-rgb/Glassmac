@@ -25,10 +25,17 @@ final class AlbumTheme: ObservableObject {
     @Published private(set) var version: Int = 0
 
     private(set) var nsColors: [NSColor] = []
+    /// Bright, saturated neighbours of the album's colours, for the diffused Touch Bar glow.
+    private(set) var glowColors: [NSColor] = AlbumTheme.rainbow
     private var lastImage: NSImage?
     private var palette: Palette?
     private var observer: Any?
     private let context = CIContext(options: nil)
+
+    /// Like an RGB light bar: cyan, green, yellow, magenta, violet.
+    static let rainbow: [NSColor] = [NSColor(red: 0.2, green: 0.85, blue: 1, alpha: 1), NSColor(red: 0.3, green: 1, blue: 0.55, alpha: 1),
+                                     NSColor(red: 1, green: 0.85, blue: 0.3, alpha: 1), NSColor(red: 1, green: 0.25, blue: 0.75, alpha: 1),
+                                     NSColor(red: 0.62, green: 0.4, blue: 1, alpha: 1)]
 
     /// A deep plum with a warm accent, for when nothing is playing.
     static let fallback: [Color] = [Color(red: 0.10, green: 0.07, blue: 0.14), Color(red: 0.30, green: 0.20, blue: 0.36),
@@ -73,6 +80,7 @@ final class AlbumTheme: ObservableObject {
                 metal = p.metal.swiftUI
                 ink = p.ink.swiftUI
                 nsColors = [p.accent.ns, p.light.ns, p.body.ns.blended(withFraction: 0.4, of: .white) ?? p.body.ns]
+                glowColors = AlbumTheme.glow(from: p.accent.ns, and: p.body.ns)
             } else {
                 deep = AlbumTheme.fallback[0]
                 mid = AlbumTheme.fallback[1]
@@ -81,6 +89,7 @@ final class AlbumTheme: ObservableObject {
                 metal = Color(red: 1.0, green: 0.82, blue: 0.7)
                 ink = Color(white: 0.1)
                 nsColors = [NSColor(red: 0.98, green: 0.56, blue: 0.40, alpha: 1), NSColor(red: 1, green: 0.89, blue: 0.8, alpha: 1)]
+                glowColors = AlbumTheme.rainbow
             }
             room = r
             surface = s
@@ -96,6 +105,22 @@ final class AlbumTheme: ObservableObject {
         let a: RGB = palette?.accent ?? RGB(r: 0.98, g: 0.56, b: 0.40)
         let l: RGB = palette?.body ?? RGB(r: 0.30, g: 0.20, b: 0.36)
         Prefs.shared.wallpaperColors = [a.r, a.g, a.b, l.r, l.g, l.b]
+    }
+
+    /// Five glowing colours around the album's accent and main hues, spread like an RGB light bar.
+    static func glow(from accent: NSColor, and main: NSColor) -> [NSColor] {
+        var ah: CGFloat = 0, asat: CGFloat = 0, ab: CGFloat = 0, aa: CGFloat = 0
+        var mh: CGFloat = 0, ms: CGFloat = 0, mb: CGFloat = 0, ma: CGFloat = 0
+        accent.usingColorSpace(.deviceRGB)?.getHue(&ah, saturation: &asat, brightness: &ab, alpha: &aa)
+        main.usingColorSpace(.deviceRGB)?.getHue(&mh, saturation: &ms, brightness: &mb, alpha: &ma)
+        if asat < 0.15 { return rainbow }   // black and white covers get the full rainbow
+        func wrap(_ h: CGFloat) -> CGFloat { h - floor(h) }
+        let s: CGFloat = 0.85
+        return [NSColor(deviceHue: wrap(ah - 0.09), saturation: s, brightness: 1, alpha: 1),
+                NSColor(deviceHue: ah, saturation: 0.9, brightness: 1, alpha: 1),
+                NSColor(deviceHue: wrap(ah + 0.08), saturation: 0.75, brightness: 1, alpha: 1),
+                NSColor(deviceHue: wrap(mh), saturation: max(0.6, ms), brightness: 1, alpha: 1),
+                NSColor(deviceHue: wrap(mh + 0.12), saturation: 0.8, brightness: 0.95, alpha: 1)]
     }
 
     // MARK: Palette

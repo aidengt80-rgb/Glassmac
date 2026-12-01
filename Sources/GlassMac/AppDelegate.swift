@@ -57,6 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Launch
 
+    func applicationWillTerminate(_ notification: Notification) {
+        // Put your own wallpaper back (it comes back to the album one next launch if the option is on).
+        AlbumWallpaper.shared.restore()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = SystemStats.shared   // start the clock / CPU / battery timer
         setupStatusItem()
@@ -180,6 +185,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .store(in: &cancellables)
         prefs.$newsSource.removeDuplicates().dropFirst()
             .sink { _ in DispatchQueue.main.async { NewsService.shared.refresh() } }
+            .store(in: &cancellables)
+        // 4.8: album wallpaper, lyrics on the desktop, widget grid.
+        AlbumWallpaper.shared.restoreIfLeftOver()
+        prefs.$albumWallpaper.removeDuplicates()
+            .sink { _ in DispatchQueue.main.async { AlbumWallpaper.shared.setEnabled(Prefs.shared.albumWallpaper) } }
+            .store(in: &cancellables)
+        prefs.$desktopLyrics.removeDuplicates()
+            .sink { _ in DispatchQueue.main.async { DesktopLyrics.shared.setEnabled(Prefs.shared.desktopLyrics) } }
+            .store(in: &cancellables)
+        prefs.$widgetGrid.removeDuplicates().dropFirst()
+            .sink { _ in DispatchQueue.main.async { WidgetGrid.shared.snapAll() } }
+            .store(in: &cancellables)
+        prefs.$widgetGridSize.removeDuplicates().dropFirst()
+            .debounce(for: .seconds(0.4), scheduler: RunLoop.main)
+            .sink { _ in DispatchQueue.main.async { WidgetGrid.shared.snapAll() } }
             .store(in: &cancellables)
         TouchBarController.shared.onOpenApps = { [weak self] in self?.toggleLauncher() }
         TouchBarController.shared.onOpenClipboard = { [weak self] in self?.toggleClipboard() }
@@ -561,6 +581,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             _ = MacTweaks.run("/usr/bin/killall", ["Finder"])
         }
         MacTweaks.setMenuBarAutoHide(false)
+        AlbumWallpaper.shared.restore()
         NSApp.terminate(nil)
     }
 
@@ -913,6 +934,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     _ = panel.setFrameUsingName(name)
                     panel.setContentSize(size)
                     keepClearOfTopBar(panel, screen: screen)
+                    WidgetGrid.shared.watch(panel)
                     widgets[kind] = panel
                     created.append(kind)
                 }
@@ -968,6 +990,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func removeWidgetPanel(_ panel: GlassPanel) {
+        WidgetGrid.shared.unwatch(panel)
         _ = panel.setFrameAutosaveName("")   // free the name so a new panel can use it (saved spot is kept)
         panel.orderOut(nil)
     }
