@@ -2,7 +2,7 @@ import SwiftUI
 
 enum AppInfo {
     /// Bump this (and Info.plist) with each release.
-    static let fallbackVersion = "1.2"
+    static let fallbackVersion = "2.0"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? fallbackVersion

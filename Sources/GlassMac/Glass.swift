@@ -43,7 +43,6 @@ struct GlassBackground: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let tint = prefs.glassTint
         // Clarity 0 = frosted, 1 = almost perfectly clear.
         let blurOpacity = 1.0 - prefs.glassClarity * 0.65
         return ZStack {
@@ -54,7 +53,7 @@ struct GlassBackground: View {
             Color.white.opacity(0.04 + 0.06 * prefs.glassClarity)
 
             // Colour tint (subtle, like iOS tinted glass)
-            LinearGradient(gradient: Gradient(colors: tint.colors),
+            LinearGradient(gradient: Gradient(colors: prefs.tintColors),
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .opacity(prefs.glassStrength * 0.35)
 

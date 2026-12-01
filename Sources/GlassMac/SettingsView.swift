@@ -1,156 +1,327 @@
 import SwiftUI
 import AppKit
 
+// MARK: - Window layout: glass sidebar + page
+
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case themes, look, topBar, dock, widgets, extras, about
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .themes: return "Themes"
+        case .look: return "Glass"
+        case .topBar: return "Top Bar"
+        case .dock: return "Dock"
+        case .widgets: return "Widgets"
+        case .extras: return "Shortcuts & Startup"
+        case .about: return "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .themes: return "paintpalette"
+        case .look: return "drop"
+        case .topBar: return "menubar.rectangle"
+        case .dock: return "dock.rectangle"
+        case .widgets: return "square.grid.2x2"
+        case .extras: return "keyboard"
+        case .about: return "info.circle"
+        }
+    }
+}
+
 struct SettingsView: View {
+    @ObservedObject var prefs = Prefs.shared
+    var onShowWelcome: () -> Void = {}
+    @State private var page: SettingsPage = .themes
+
+    static let size = NSSize(width: 760, height: 560)
+
     var body: some View {
-        TabView {
-            LookTab().tabItem { Text("Look") }
-            TopBarTab().tabItem { Text("Top Bar") }
-            DockTab().tabItem { Text("Dock") }
-            WidgetsTab().tabItem { Text("Widgets") }
-            HelpTab().tabItem { Text("Help") }
+        ZStack {
+            VisualEffect(material: .sidebar)
+            LinearGradient(gradient: Gradient(colors: [prefs.tintColors[0].opacity(0.18), Color.clear, prefs.tintColors[1].opacity(0.12)]),
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+
+            HStack(spacing: 0) {
+                sidebar
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(page.title)
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .padding(.bottom, 2)
+                        pageContent
+                    }
+                    .padding(.horizontal, 26)
+                    .padding(.top, 34)
+                    .padding(.bottom, 26)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .frame(width: SettingsView.size.width, height: SettingsView.size.height)
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").font(.system(size: 18, weight: .bold))
+                    .foregroundColor(prefs.glassTint == .clear ? .accentColor : prefs.tintAccent)
+                Text("GlassMac").font(.system(size: 17, weight: .bold, design: .rounded))
+            }
+            .padding(.leading, 10)
+            .padding(.top, 38)
+            .padding(.bottom, 14)
+
+            ForEach(SettingsPage.allCases) { p in
+                Button(action: { withAnimation(.easeInOut(duration: 0.15)) { page = p } }) {
+                    HStack(spacing: 10) {
+                        Image(systemName: p.symbol).frame(width: 20)
+                        Text(p.title)
+                        Spacer()
+                    }
+                    .font(.system(size: 13, weight: page == p ? .semibold : .regular))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(
+                        Group {
+                            if page == p {
+                                GlassBackground(radius: 10)
+                            }
+                        }
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+            Spacer()
+            Text("Version \(AppInfo.version)")
+                .font(.system(size: 10)).opacity(0.5)
+                .padding(.leading, 10)
+        }
+        .padding(12)
+        .frame(width: 210)
+        .frame(maxHeight: .infinity)
+        .background(Color.primary.opacity(0.04))
+    }
+
+    @ViewBuilder private var pageContent: some View {
+        switch page {
+        case .themes: ThemesPage()
+        case .look: LookPage()
+        case .topBar: TopBarPage()
+        case .dock: DockPage()
+        case .widgets: WidgetsPage()
+        case .extras: ExtrasPage(onShowWelcome: onShowWelcome)
+        case .about: AboutPage()
+        }
+    }
+}
+
+// MARK: - Building blocks
+
+/// A rounded glass group that holds related settings.
+struct SettingsCard<Content: View>: View {
+    let title: String?
+    let content: Content
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let title = title {
+                Text(title.uppercased())
+                    .font(.system(size: 11, weight: .semibold))
+                    .opacity(0.55)
+            }
+            content
         }
         .padding(16)
-        .frame(width: 520, height: 540)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GlassBackground(radius: 16))
     }
 }
 
-/// Small section header used in every tab.
-struct SectionTitle: View {
+struct Hint: View {
     let text: String
+    init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .bold)).padding(.top, 6)
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-// MARK: - Look
+struct LabeledSlider: View {
+    let label: String
+    let left: String
+    let right: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
 
-struct LookTab: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 13, weight: .medium))
+            HStack {
+                Text(left).font(.system(size: 10)).opacity(0.6)
+                Slider(value: $value, in: range)
+                Text(right).font(.system(size: 10)).opacity(0.6)
+            }
+        }
+    }
+}
+
+// MARK: - Themes
+
+struct ThemesPage: View {
+    @ObservedObject var prefs = Prefs.shared
+    private let columns = Array(repeating: GridItem(.fixed(108), spacing: 12), count: 4)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Hint("Pick a look. Each theme sets the colour, clarity, roundness and light or dark glass in one click. Fine-tune it under Glass.")
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                ForEach(ThemePreset.all) { preset in
+                    ThemePreviewCard(preset: preset, selected: preset.isActive(prefs))
+                        .onTapGesture {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { preset.apply(to: prefs) }
+                        }
+                }
+            }
+            SettingsCard("Match my wallpaper") {
+                Hint("The Wallpaper theme tints the glass with colours from your desktop picture. Changed your wallpaper? Refresh it here.")
+                Button("Refresh colours from wallpaper") {
+                    WallpaperColors.refresh(prefs)
+                    prefs.tint = GlassTint.wallpaper.rawValue
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Glass
+
+struct LookPage: View {
     @ObservedObject var prefs = Prefs.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(text: "Glass colour")
-            HStack(spacing: 12) {
-                ForEach(GlassTint.allCases) { tint in
-                    VStack(spacing: 4) {
-                        Circle()
-                            .fill(LinearGradient(gradient: Gradient(colors: tint == .clear ? [Color.white, Color.gray.opacity(0.4)] : tint.colors),
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(width: 34, height: 34)
-                            .overlay(Circle().stroke(Color.primary.opacity(prefs.tint == tint.rawValue ? 0.9 : 0.15),
-                                                     lineWidth: prefs.tint == tint.rawValue ? 3 : 1))
-                            .onTapGesture { prefs.tint = tint.rawValue }
-                        Text(tint.name).font(.system(size: 10))
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard("Colour") {
+                HStack(spacing: 10) {
+                    ForEach(GlassTint.allCases) { tint in
+                        VStack(spacing: 4) {
+                            Circle()
+                                .fill(LinearGradient(gradient: Gradient(colors: tint == .clear ? [Color.white, Color.gray.opacity(0.4)] : prefs.tintColorsFor(tint)),
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 30, height: 30)
+                                .overlay(Circle().strokeBorder(GlassBackground.rimGradient, lineWidth: 1))
+                                .overlay(Circle().stroke(Color.primary.opacity(prefs.tint == tint.rawValue ? 0.9 : 0),
+                                                         lineWidth: 2.5).padding(-4))
+                                .modifier(GlassPress())
+                                .onTapGesture {
+                                    if tint == .wallpaper { WallpaperColors.refresh(prefs) }
+                                    prefs.tint = tint.rawValue
+                                }
+                            Text(tint.name).font(.system(size: 9))
+                        }
                     }
                 }
             }
-
-            SectionTitle(text: "Clarity (frosted ↔ crystal clear)")
-            Slider(value: $prefs.glassClarity, in: 0...1)
-
-            SectionTitle(text: "Colour strength")
-            Slider(value: $prefs.glassStrength, in: 0...1)
-
-            SectionTitle(text: "Corner roundness")
-            Slider(value: $prefs.cornerRadius, in: 6...36)
-
-            SectionTitle(text: "Light or dark glass")
-            Picker("", selection: $prefs.appearanceMode) {
-                Text("Match my Mac").tag("auto")
-                Text("Light").tag("light")
-                Text("Dark").tag("dark")
+            SettingsCard("Glass") {
+                LabeledSlider(label: "Clarity", left: "Frosted", right: "Crystal", value: $prefs.glassClarity, range: 0...1)
+                LabeledSlider(label: "Colour strength", left: "None", right: "Bold", value: $prefs.glassStrength, range: 0...1)
+                LabeledSlider(label: "Corner roundness", left: "Square", right: "Round", value: $prefs.cornerRadius, range: 6...36)
             }
-            .pickerStyle(SegmentedPickerStyle())
-            .labelsHidden()
-
-            Spacer()
+            SettingsCard("Light or dark") {
+                Picker("", selection: $prefs.appearanceMode) {
+                    Text("Match my Mac").tag("auto")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(SegmentedPickerStyle())
+                .labelsHidden()
+            }
         }
     }
 }
 
 // MARK: - Top bar
 
-struct TopBarTab: View {
+struct TopBarPage: View {
     @ObservedObject var prefs = Prefs.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle("Show the glass top bar", isOn: $prefs.showTopBar)
-            Toggle("Auto-hide: tuck it away until the mouse touches the top of the screen", isOn: $prefs.autoHideTopBar)
-
-            SectionTitle(text: "Style")
-            Picker("", selection: $prefs.topBarStyle) {
-                Text("Floating island").tag("island")
-                Text("Full width (replaces menu bar)").tag("full")
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard {
+                Toggle("Show the glass top bar", isOn: $prefs.showTopBar)
+                Toggle("Auto-hide until the mouse touches the top edge", isOn: $prefs.autoHideTopBar)
             }
-            .pickerStyle(RadioGroupPickerStyle())
-            .labelsHidden()
-
-            if prefs.topBarStyle == "full" {
-                Text("For the full-width bar to show, macOS needs to auto-hide its own menu bar. Your app menus (File, Edit…) still appear when you move the mouse to the very top of the screen.")
-                    .font(.system(size: 11)).foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            SettingsCard("Style") {
+                Picker("", selection: $prefs.topBarStyle) {
+                    Text("Floating island (under the menu bar)").tag("island")
+                    Text("Full width (takes the menu bar's place)").tag("full")
+                }
+                .pickerStyle(RadioGroupPickerStyle())
+                .labelsHidden()
+            }
+            SettingsCard("Apple's menu bar") {
+                Hint("Hide Apple's grey menu bar so only the glass one shows. Your app menus (File, Edit…) still slide down when you push the mouse to the very top of the screen.")
                 HStack {
-                    Button("Auto-hide Mac's menu bar") { MacTweaks.setMenuBarAutoHide(true) }
+                    Button("Hide Apple's menu bar") { MacTweaks.setMenuBarAutoHide(true) }
                     Button("Show it again") { MacTweaks.setMenuBarAutoHide(false) }
                 }
             }
-
-            SectionTitle(text: "What to show")
-            Toggle("CPU usage", isOn: $prefs.showCPU)
-            Toggle("Battery", isOn: $prefs.showBattery)
-            Toggle("Date", isOn: $prefs.showDate)
-            Toggle("24-hour clock", isOn: $prefs.use24Hour)
-            Spacer()
+            SettingsCard("What to show") {
+                Toggle("CPU usage", isOn: $prefs.showCPU)
+                Toggle("Battery", isOn: $prefs.showBattery)
+                Toggle("Date", isOn: $prefs.showDate)
+                Toggle("24-hour clock", isOn: $prefs.use24Hour)
+                Hint("Tip: click the time in the top bar to open a glass calendar.")
+            }
         }
     }
 }
 
 // MARK: - Dock
 
-struct DockTab: View {
+struct DockPage: View {
     @ObservedObject var prefs = Prefs.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle("Show the glass dock", isOn: $prefs.showDock)
-            Toggle("Auto-hide: tuck it away until the mouse touches the bottom of the screen", isOn: $prefs.autoHideDock)
-            HStack {
-                Button("Hide Mac's own Dock") { MacTweaks.hideRealDock() }
-                Button("Bring Mac's Dock back") { MacTweaks.restoreRealDock() }
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard {
+                Toggle("Show the glass dock", isOn: $prefs.showDock)
+                Toggle("Auto-hide until the mouse touches the bottom edge", isOn: $prefs.autoHideDock)
+                Toggle("Show apps that are open but not pinned", isOn: $prefs.showRunningApps)
+                Toggle("Show Downloads and Trash", isOn: $prefs.showDockFolders)
             }
-            Text("Tip: right-click any icon in the glass dock to keep it, remove it, or quit the app.")
-                .font(.system(size: 11)).foregroundColor(.secondary)
-
-            SectionTitle(text: "Icon size")
-            Slider(value: $prefs.dockIconSize, in: 32...80)
-            Toggle("Magnify icons when the mouse is over them", isOn: $prefs.dockMagnify)
-            Toggle("Show apps that are open but not pinned", isOn: $prefs.showRunningApps)
-
-            SectionTitle(text: "Pinned apps")
-            List {
-                ForEach(prefs.pinnedApps, id: \.self) { id in
-                    HStack {
-                        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                                .resizable().frame(width: 20, height: 20)
-                            Text(FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
-                        } else {
-                            Text(id).foregroundColor(.secondary)
-                        }
-                        Spacer()
-                        Button(action: { prefs.pinnedApps.removeAll { $0 == id } }) {
-                            Image(systemName: "minus.circle.fill").foregroundColor(.red)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
+            SettingsCard("Apple's Dock") {
+                HStack {
+                    Button("Hide Apple's Dock") { MacTweaks.hideRealDock() }
+                    Button("Bring it back") { MacTweaks.restoreRealDock() }
                 }
             }
-            .frame(minHeight: 120)
-            HStack {
-                Button("Add App…") { addApps() }
-                Button("Reset to default") { prefs.pinnedApps = Prefs.defaultPinned }
+            SettingsCard("Size") {
+                LabeledSlider(label: "Icon size", left: "Small", right: "Large", value: $prefs.dockIconSize, range: 32...80)
+                Toggle("Magnify icons under the mouse", isOn: $prefs.dockMagnify)
+            }
+            SettingsCard("Pinned apps") {
+                Hint("Right-click any icon in the glass dock to keep it, remove it or quit it. Use the arrows to reorder.")
+                VStack(spacing: 6) {
+                    ForEach(prefs.pinnedApps, id: \.self) { id in
+                        PinnedAppRow(id: id)
+                    }
+                }
+                HStack {
+                    Button("Add App…") { addApps() }
+                    Button("Reset to default") { prefs.pinnedApps = Prefs.defaultPinned }
+                }
             }
         }
     }
@@ -172,31 +343,82 @@ struct DockTab: View {
     }
 }
 
-// MARK: - Widgets
-
-struct WidgetsTab: View {
+struct PinnedAppRow: View {
     @ObservedObject var prefs = Prefs.shared
+    let id: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Widgets sit on your desktop, behind your windows. Drag them anywhere by their glass.")
-                .font(.system(size: 11)).foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(WidgetKind.allCases) { kind in
-                Toggle(isOn: Binding(get: { prefs.isWidgetOn(kind) },
-                                     set: { prefs.setWidget(kind, on: $0) })) {
-                    HStack {
-                        Image(systemName: kind.symbol).frame(width: 20)
-                        Text(kind.title)
-                    }
+        HStack {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                    .resizable().frame(width: 22, height: 22)
+                Text(FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
+            } else {
+                Text(id).foregroundColor(.secondary)
+            }
+            Spacer()
+            Button(action: { move(by: -1) }) { Image(systemName: "chevron.up") }
+                .buttonStyle(PlainButtonStyle())
+            Button(action: { move(by: 1) }) { Image(systemName: "chevron.down") }
+                .buttonStyle(PlainButtonStyle())
+            Button(action: { prefs.pinnedApps.removeAll { $0 == id } }) {
+                Image(systemName: "minus.circle.fill").foregroundColor(.red)
+            }
+            .buttonStyle(PlainButtonStyle())
+        }
+    }
+
+    private func move(by offset: Int) {
+        guard let i = prefs.pinnedApps.firstIndex(of: id) else { return }
+        let j = i + offset
+        guard j >= 0, j < prefs.pinnedApps.count else { return }
+        prefs.pinnedApps.swapAt(i, j)
+    }
+}
+
+// MARK: - Widgets
+
+struct WidgetsPage: View {
+    @ObservedObject var prefs = Prefs.shared
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Hint("Widgets sit on your desktop behind your windows. Drag them anywhere by their glass.")
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(WidgetKind.allCases) { kind in
+                    WidgetToggleTile(kind: kind)
                 }
             }
             Button("Put widgets back in their starting spots") {
                 NotificationCenter.default.post(name: .glassMacResetWidgets, object: nil)
             }
-            .padding(.top, 8)
-            Spacer()
         }
+    }
+}
+
+struct WidgetToggleTile: View {
+    @ObservedObject var prefs = Prefs.shared
+    let kind: WidgetKind
+
+    var body: some View {
+        let on = prefs.isWidgetOn(kind)
+        return HStack(spacing: 10) {
+            Image(systemName: kind.symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 28)
+            Text(kind.title).font(.system(size: 13, weight: .medium))
+            Spacer()
+            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 18))
+                .foregroundColor(on ? .accentColor : .secondary)
+        }
+        .padding(12)
+        .background(GlassBackground(radius: 14))
+        .opacity(on ? 1 : 0.75)
+        .contentShape(Rectangle())
+        .modifier(GlassPress())
+        .onTapGesture { prefs.setWidget(kind, on: !on) }
     }
 }
 
@@ -204,27 +426,61 @@ extension Notification.Name {
     static let glassMacResetWidgets = Notification.Name("GlassMacResetWidgets")
 }
 
-// MARK: - Help
+// MARK: - Shortcuts & startup
 
-struct HelpTab: View {
+struct ExtrasPage: View {
+    var onShowWelcome: () -> Void
+    @State private var loginOn = LoginItem.isEnabled
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "Welcome to GlassMac ✨")
-            Text("GlassMac adds a glass top bar, a glass dock and desktop widgets on top of macOS. It never changes system files, so it is safe to use and easy to undo.")
-                .fixedSize(horizontal: false, vertical: true)
-            SectionTitle(text: "Getting the full look")
-            Text("1. Dock tab → “Hide Mac's own Dock”.\n2. Top Bar tab → choose “Full width”, then “Auto-hide Mac's menu bar”.\n3. Look tab → pick a colour.")
-                .fixedSize(horizontal: false, vertical: true)
-            SectionTitle(text: "Find these settings again")
-            Text("Click the ✨ sparkles icon in your menu bar, or the sparkles at the left of the glass top bar.")
-                .fixedSize(horizontal: false, vertical: true)
-            SectionTitle(text: "Bars in the way?")
-            Text("The top bar and dock auto-hide: push the mouse to the top or bottom edge to bring them back. Turn this on or off, or hide a bar completely, from the ✨ menu.")
-                .fixedSize(horizontal: false, vertical: true)
-            SectionTitle(text: "Undo everything")
-            Text("Menu bar ✨ → “Quit and restore Mac's Dock & menu bar”.")
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer()
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard("Keyboard shortcut") {
+                HStack {
+                    Text("Hide or show everything")
+                    Spacer()
+                    Text("⌥ ⌘ G")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(GlassBackground(radius: 8))
+                }
+                Hint("Works in any app. Handy for full-screen videos or screen sharing.")
+            }
+            SettingsCard("Startup") {
+                if LoginItem.isSupported {
+                    Toggle("Start GlassMac when I log in", isOn: Binding(
+                        get: { loginOn },
+                        set: { LoginItem.set($0); loginOn = LoginItem.isEnabled }))
+                } else {
+                    Hint("To start GlassMac automatically: System Preferences → Users & Groups → Login Items → + → GlassMac.")
+                }
+            }
+            SettingsCard("Welcome screen") {
+                Button("Show the welcome screen again") { onShowWelcome() }
+            }
+        }
+    }
+}
+
+// MARK: - About
+
+struct AboutPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard {
+                HStack(spacing: 14) {
+                    Image(systemName: "sparkles").font(.system(size: 34, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("GlassMac \(AppInfo.version)").font(.system(size: 18, weight: .bold, design: .rounded))
+                        Text("Liquid Glass for every Mac").opacity(0.7)
+                    }
+                }
+            }
+            SettingsCard("Good to know") {
+                Hint("• Push the mouse to the bottom edge for the dock, and to the top edge for the top bar and Apple's menus.\n• Click the time in the top bar for a calendar.\n• Move the mouse into the bottom-left corner to see the version.\n• ⌥⌘G hides or shows everything.\n• Click the ✨ in the menu bar for quick switches.")
+            }
+            SettingsCard("Undo everything") {
+                Hint("GlassMac never changes system files. To put your Mac back how it was, choose ✨ → “Quit and restore Mac's Dock & menu bar”.")
+            }
         }
     }
 }

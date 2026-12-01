@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Combine
 import QuartzCore
+import Carbon.HIToolbox
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let prefs = Prefs.shared
@@ -12,6 +13,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dock: GlassPanel?
     private var widgets: [WidgetKind: GlassPanel] = [:]
     private var settingsWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
+    private var calendarDropdown: GlassPanel?
+    private var dropdownClickMonitor: Any?
+    private var focusHotKey: HotKey?
+    private var focusHidden = false      // ⌥⌘G "hide everything"
+    private var focusItem: NSMenuItem!
     private var cancellables = Set<AnyCancellable>()
 
     // Auto-hide state
@@ -70,9 +77,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.checkMouseForAutoHide()
         }
 
+        // ⌥⌘G hides or shows everything, from any app.
+        focusHotKey = HotKey(keyCode: kVK_ANSI_G, modifiers: cmdKey | optionKey, id: 1) { [weak self] in
+            self?.toggleFocus()
+        }
+
+        if prefs.glassTint == .wallpaper { WallpaperColors.refresh(prefs) }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self = self, self.prefs.glassTint == .wallpaper else { return }
+            WallpaperColors.refresh(self.prefs)
+        }
+
         if !prefs.hasLaunchedBefore {
             prefs.hasLaunchedBefore = true
-            openSettings()
+            showWelcome()
         }
     }
 
@@ -84,7 +104,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.addItem(withTitle: "GlassMac Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Welcome & Quick Setup…", action: #selector(showWelcome), keyEquivalent: "").target = self
         menu.addItem(.separator())
+        focusItem = menu.addItem(withTitle: "Hide Everything   ⌥⌘G", action: #selector(toggleFocus), keyEquivalent: "")
+        focusItem.target = self
         showTopBarItem = menu.addItem(withTitle: "Show Top Bar", action: #selector(toggleShowTopBar), keyEquivalent: "")
         autoHideTopBarItem = menu.addItem(withTitle: "Auto-hide Top Bar", action: #selector(toggleAutoHideTopBar), keyEquivalent: "")
         showDockItem = menu.addItem(withTitle: "Show Dock", action: #selector(toggleShowDock), keyEquivalent: "")
@@ -103,6 +126,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         autoHideTopBarItem.state = prefs.autoHideTopBar ? .on : .off
         showDockItem.state = prefs.showDock ? .on : .off
         autoHideDockItem.state = prefs.autoHideDock ? .on : .off
+        focusItem.title = focusHidden ? "Show Everything   ⌥⌘G" : "Hide Everything   ⌥⌘G"
+    }
+
+    @objc func toggleFocus() {
+        focusHidden.toggle()
+        closeCalendarDropdown()
+        refreshAll()
     }
 
     @objc private func toggleShowTopBar() { prefs.showTopBar.toggle() }
@@ -112,17 +142,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openSettings() {
         if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 540),
-                             styleMask: [.titled, .closable, .miniaturizable],
-                             backing: .buffered, defer: false)
-            w.title = "GlassMac"
-            w.contentViewController = NSHostingController(rootView: SettingsView())
-            w.isReleasedWhenClosed = false
-            w.center()
-            settingsWindow = w
+            let view = SettingsView(onShowWelcome: { [weak self] in self?.showWelcome() })
+            settingsWindow = GlassWindow.make(size: SettingsView.size, title: "GlassMac", content: view)
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func showWelcome() {
+        welcomeWindow?.close()
+        let view = WelcomeView(onClose: { [weak self] in self?.welcomeWindow?.close() },
+                               onOpenSettings: { [weak self] in self?.openSettings() })
+        let w = GlassWindow.make(size: NSSize(width: 520, height: 560), title: "Welcome to GlassMac", content: view)
+        welcomeWindow = w
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Calendar dropdown (click the time in the top bar)
+
+    private func toggleCalendarDropdown() {
+        if calendarDropdown != nil { closeCalendarDropdown(); return }
+        guard let screen = mainScreen else { return }
+        let panel = GlassPanel(level: .floating)
+        panel.contentView = NSHostingView(rootView: CalendarDropdownView())
+        let size = CalendarDropdownView.windowSize
+        let barFrame = topBarShownFrame
+        let x = min(barFrame.maxX - size.width + 6, screen.frame.maxX - size.width)
+        let y = min(barFrame.minY, screen.visibleFrame.maxY) - size.height + 8
+        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.2
+            panel.animator().alphaValue = 1
+        }
+        calendarDropdown = panel
+        // Click anywhere else to close it.
+        dropdownClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.closeCalendarDropdown()
+        }
+    }
+
+    private func closeCalendarDropdown() {
+        if let m = dropdownClickMonitor { NSEvent.removeMonitor(m) }
+        dropdownClickMonitor = nil
+        guard let panel = calendarDropdown else { return }
+        calendarDropdown = nil
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.15
+            panel.animator().alphaValue = 0
+        }, completionHandler: {
+            panel.orderOut(nil)
+        })
     }
 
     @objc private func quit() {
@@ -157,14 +229,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func layoutTopBar() {
-        guard prefs.showTopBar, let screen = mainScreen else {
+        guard prefs.showTopBar, !focusHidden, let screen = mainScreen else {
             topBar?.orderOut(nil)
             topBar = nil
             return
         }
         if topBar == nil {
             let panel = GlassPanel(level: .floating)
-            panel.contentView = NSHostingView(rootView: TopBarView(openSettings: { [weak self] in self?.openSettings() }))
+            panel.contentView = NSHostingView(rootView: TopBarView(openSettings: { [weak self] in self?.openSettings() },
+                                                                onClockTap: { [weak self] in self?.toggleCalendarDropdown() }))
             topBar = panel
         }
         let frame: NSRect
@@ -184,7 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func layoutDock() {
-        guard prefs.showDock, let screen = mainScreen else {
+        guard prefs.showDock, !focusHidden, let screen = mainScreen else {
             dock?.orderOut(nil)
             dock = nil
             return
@@ -195,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             dock = panel
         }
         let size = DockView.windowSize(prefs: prefs, itemCount: dockModel.itemCount,
-                                       hasDivider: !dockModel.others.isEmpty)
+                                       dividers: dockModel.dividerCount)
         let w = min(size.width, screen.frame.width)
         let frame = NSRect(x: screen.frame.midX - w / 2, y: screen.frame.minY, width: w, height: size.height)
         dockShownFrame = frame
@@ -322,7 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var y = area.maxY - 50
         for kind in WidgetKind.allCases {
             let size = kind.windowSize
-            let on = prefs.isWidgetOn(kind)
+            let on = prefs.isWidgetOn(kind) && !focusHidden
 
             // Starting spot: stacked down the right side, wrapping into a new column if needed.
             if on && y - size.height < area.minY + 80 {

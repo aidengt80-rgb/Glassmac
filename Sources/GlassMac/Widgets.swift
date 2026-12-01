@@ -2,12 +2,14 @@ import SwiftUI
 import AppKit
 
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case clock, calendar, battery, system, note
+    case greeting, clock, calendar, battery, system, storage, note
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .greeting: return "Greeting"
+        case .storage: return "Storage"
         case .clock: return "Clock"
         case .calendar: return "Calendar"
         case .battery: return "Battery"
@@ -18,6 +20,8 @@ enum WidgetKind: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .greeting: return "hand.wave"
+        case .storage: return "internaldrive"
         case .clock: return "clock"
         case .calendar: return "calendar"
         case .battery: return "battery.100"
@@ -29,6 +33,8 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     /// Size of the glass card itself.
     var size: CGSize {
         switch self {
+        case .greeting: return CGSize(width: 230, height: 100)
+        case .storage: return CGSize(width: 230, height: 110)
         case .clock: return CGSize(width: 230, height: 120)
         case .calendar: return CGSize(width: 230, height: 215)
         case .battery: return CGSize(width: 230, height: 110)
@@ -49,6 +55,7 @@ struct WidgetCard<Content: View>: View {
     @ObservedObject var prefs = Prefs.shared
     let kind: WidgetKind
     let content: Content
+    @State private var appeared = false
 
     init(kind: WidgetKind, @ViewBuilder content: () -> Content) {
         self.kind = kind
@@ -61,7 +68,12 @@ struct WidgetCard<Content: View>: View {
             .frame(width: kind.size.width, height: kind.size.height, alignment: .topLeading)
             .foregroundColor(.primary)
             .liquidGlass(radius: CGFloat(prefs.cornerRadius), draggable: true, shadow: 12)
+            .scaleEffect(appeared ? 1 : 0.9)
+            .opacity(appeared ? 1 : 0)
             .padding(WidgetKind.margin)
+            .onAppear {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { appeared = true }
+            }
     }
 }
 
@@ -71,6 +83,8 @@ struct WidgetView: View {
     var body: some View {
         WidgetCard(kind: kind) {
             switch kind {
+            case .greeting: GreetingWidget()
+            case .storage: StorageWidget()
             case .clock: ClockWidget()
             case .calendar: CalendarWidget()
             case .battery: BatteryWidget()
@@ -133,7 +147,7 @@ struct CalendarWidget: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text(monthTitle(now))
                 .font(.system(size: 14, weight: .bold))
-                .foregroundColor(prefs.glassTint == .clear ? .primary : prefs.glassTint.accent)
+                .foregroundColor(prefs.glassTint == .clear ? .primary : prefs.tintAccent)
             LazyVGrid(columns: columns, spacing: 3) {
                 ForEach(0..<7, id: \.self) { i in
                     Text(symbols[i])
@@ -143,7 +157,7 @@ struct CalendarWidget: View {
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
                     ZStack {
                         if day == today {
-                            Circle().fill(prefs.glassTint == .clear ? Color.red : prefs.glassTint.accent)
+                            Circle().fill(prefs.glassTint == .clear ? Color.red : prefs.tintAccent)
                         }
                         Text(day == 0 ? "" : "\(day)")
                             .font(.system(size: 11, weight: day == today ? .bold : .regular))
@@ -204,7 +218,7 @@ struct BatteryWidget: View {
     private func ringColors(_ pct: Int) -> [Color] {
         if pct <= 15 { return [Color.red, Color.orange] }
         if prefs.glassTint == .clear { return [Color.green, Color.mint2] }
-        return prefs.glassTint.colors
+        return prefs.tintColors
     }
 }
 
@@ -230,7 +244,7 @@ struct SystemWidget: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.15))
                     Capsule()
-                        .fill(LinearGradient(gradient: Gradient(colors: prefs.glassTint == .clear ? [Color.blue, Color.purple] : prefs.glassTint.colors),
+                        .fill(LinearGradient(gradient: Gradient(colors: prefs.glassTint == .clear ? [Color.blue, Color.purple] : prefs.tintColors),
                                              startPoint: .leading, endPoint: .trailing))
                         .frame(width: max(8, geo.size.width * CGFloat(stats.cpu)))
                         .animation(.easeInOut(duration: 0.6), value: stats.cpu)
@@ -317,5 +331,109 @@ struct ClearTextEditor: NSViewRepresentable {
             guard let tv = notification.object as? NSTextView else { return }
             parent.text = tv.string
         }
+    }
+}
+
+// MARK: - Greeting
+
+struct GreetingWidget: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var stats = SystemStats.shared
+
+    var body: some View {
+        let hour = Calendar.current.component(.hour, from: stats.now)
+        let (text, emoji): (String, String) = {
+            switch hour {
+            case 5..<12: return ("Good morning", "☀️")
+            case 12..<17: return ("Good afternoon", "🌤️")
+            case 17..<22: return ("Good evening", "🌆")
+            default: return ("Good night", "🌙")
+            }
+        }()
+        let first = NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
+        return HStack(spacing: 12) {
+            Text(emoji).font(.system(size: 36))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(first.isEmpty ? text : "\(text),")
+                    .font(.system(size: 15, weight: .medium))
+                    .opacity(0.8)
+                if !first.isEmpty {
+                    Text(first)
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Storage
+
+struct StorageWidget: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var stats = SystemStats.shared
+
+    var body: some View {
+        let (free, total) = StorageWidget.diskSpace()
+        let used = total > 0 ? 1 - free / total : 0
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "internaldrive")
+                Text("Macintosh HD").fontWeight(.bold).lineLimit(1)
+                Spacer()
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.15))
+                    Capsule()
+                        .fill(LinearGradient(gradient: Gradient(colors: used > 0.9 ? [Color.orange, Color.red]
+                                                                : (prefs.glassTint == .clear ? [Color.blue, Color.purple] : prefs.tintColors)),
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(8, geo.size.width * CGFloat(used)))
+                }
+            }
+            .frame(height: 8)
+            Text("\(StorageWidget.gb(free)) free of \(StorageWidget.gb(total))")
+                .font(.system(size: 12))
+                .opacity(0.75)
+        }
+    }
+
+    static func diskSpace() -> (free: Double, total: Double) {
+        let url = URL(fileURLWithPath: "/")
+        if let v = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]),
+           let free = v.volumeAvailableCapacityForImportantUsage, let total = v.volumeTotalCapacity {
+            return (Double(free), Double(total))
+        }
+        return (0, 0)
+    }
+
+    static func gb(_ bytes: Double) -> String {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        return f.string(fromByteCount: Int64(bytes))
+    }
+}
+
+// MARK: - Calendar dropdown under the top bar clock
+
+struct CalendarDropdownView: View {
+    @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var stats = SystemStats.shared
+    static let windowSize = CGSize(width: 230 + 44, height: 300 + 44)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(stats.timeString(use24Hour: prefs.use24Hour))
+                .font(.system(size: 32, weight: .light, design: .rounded))
+            CalendarWidget()
+        }
+        .padding(16)
+        .frame(width: 230, height: 300, alignment: .topLeading)
+        .foregroundColor(.primary)
+        .liquidGlass(radius: CGFloat(prefs.cornerRadius), shadow: 12)
+        .padding(22)
     }
 }

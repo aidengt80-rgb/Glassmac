@@ -1,12 +1,25 @@
 # GlassMac ✨
 
-A customization app for your Mac that adds a "Liquid Glass" look to older macOS versions:
+A customization app that gives your Mac a "Liquid Glass" look, even on older macOS versions.
 
-- **Glass top bar**: a floating glass "island" (or a full-width bar in place of the menu bar) showing the current app, CPU, battery, date and time.
-- **Glass dock**: your pinned apps plus open apps, with magnify-on-hover, running dots, and right-click to keep, remove or quit.
-- **Desktop widgets**: Clock, Calendar, Battery, System and a Sticky Note. They sit behind your windows, and you drag them by their glass.
-- **iOS-style Liquid Glass**: clear lens-like glass with twin rim highlights, an inner glow and soft shadows. Adjust clarity (frosted ↔ crystal clear), 7 tint colours, tint strength, corner roundness, light or dark.
-- **Version tag**: move the mouse to the bottom-left corner of the screen to see which version you're running.
+## What's new in 2.0
+
+- **One-click setup**: a welcome screen with a **✨ Make it all glass** button. It hides Apple's Dock and grey menu bar and puts the glass ones in their place. Open it again any time from ✨ → Welcome & Quick Setup.
+- **Themes**: 8 one-click looks (Crystal, Wallpaper, Ocean, Aurora, Sunset, Mint, Midnight, Blossom). **Wallpaper** tints the glass with colours from your desktop picture.
+- **Redesigned settings**: a glass window with a sidebar, cards and live theme previews.
+- **Dock**: Downloads and Trash (right-click Trash to empty it), icons that hop when an app opens, softer shadows and reordering of pinned apps.
+- **Top bar**: buttons light up with glass on hover. Click the time to open a glass calendar.
+- **Widgets**: new Greeting ("Good evening, …") and Storage widgets. Widgets now float in smoothly.
+- **⌥⌘G** hides or shows everything from any app, which is handy for videos or screen sharing.
+- **Start at login** switch (macOS 13 Ventura and newer).
+
+## Everything it does
+
+- **Glass top bar**: a floating island, or a full-width bar where Apple's menu bar normally sits. It shows the current app, CPU, battery, date and time.
+- **Glass dock**: pinned and open apps, magnify on hover, running dots, Downloads and Trash. Right-click to keep, remove or quit.
+- **Desktop widgets**: Greeting, Clock, Calendar, Battery, System, Storage and a Sticky Note. Drag them by their glass.
+- **iOS-style Liquid Glass**: clear, lens-like glass with rim highlights, an inner glow and soft shadows. You can adjust clarity, colour, tint strength, corner roundness, and light or dark.
+- **Version tag**: move the mouse into the bottom-left corner of the screen.
 
 Works on macOS 11 Big Sur and newer, on Intel Macs (like a 2019 MacBook Pro) and Apple Silicon.
 It never touches system files and does **not** need SIP turned off. Everything is undoable.
@@ -18,13 +31,11 @@ It never touches system files and does **not** need SIP turned off. Everything i
 3. Type `cd ` (with a space after it), drag the `GlassMac` folder into the Terminal window, and press **Enter**.
 4. Type `bash build.sh` and press **Enter**.
    - If a window asks to install "command line developer tools", click **Install**, wait for it to finish, then run `bash build.sh` again.
-5. GlassMac opens and shows its settings. Look for the ✨ sparkles in your menu bar any time.
+5. GlassMac opens with its welcome screen. Look for the ✨ sparkles in your menu bar any time.
 
 ## Getting the full look
 
-1. **Dock** tab → **Hide Mac's own Dock**.
-2. **Top Bar** tab → choose **Full width**, then **Auto-hide Mac's menu bar** (macOS asks permission once; click OK). Your app menus still appear when you move the mouse to the very top of the screen.
-3. **Look** tab → pick a colour.
+Click **✨ Make it all glass** on the welcome screen. macOS asks once for permission to change the menu bar setting, so click OK. Your app menus (File, Edit…) still slide down when you push the mouse to the very top of the screen.
 
 To start GlassMac automatically: System Settings → General → Login Items → **+** → choose GlassMac.
 

@@ -9,6 +9,7 @@ struct TopBarView: View {
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var stats = SystemStats.shared
     var openSettings: () -> Void
+    var onClockTap: () -> Void = {}
 
     static let islandHeight: CGFloat = 34
     static let fullHeight: CGFloat = 26
@@ -46,13 +47,11 @@ struct TopBarView: View {
 
     private var leftItems: some View {
         HStack(spacing: 12) {
-            Button(action: openSettings) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(prefs.glassTint == .clear ? .primary : prefs.glassTint.accent)
-            }
-            .buttonStyle(PlainButtonStyle())
-            .help("GlassMac settings")
+            Image(systemName: "sparkles")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(prefs.glassTint == .clear ? .primary : prefs.tintAccent)
+                .modifier(BarItem(action: openSettings))
+                .help("GlassMac settings")
 
             Text(stats.frontAppName)
                 .fontWeight(.bold)
@@ -75,22 +74,54 @@ struct TopBarView: View {
                     Text("\(pct)%")
                 }
             }
-            if prefs.showDate {
-                Text(stats.dateString())
+            // Click the date/time for a glass calendar.
+            HStack(spacing: 8) {
+                if prefs.showDate {
+                    Text(stats.dateString())
+                }
+                Text(stats.timeString(use24Hour: prefs.use24Hour))
+                    .fontWeight(.semibold)
             }
-            Text(stats.timeString(use24Hour: prefs.use24Hour))
-                .fontWeight(.semibold)
+            .modifier(BarItem(action: onClockTap))
         }
         .lineLimit(1)
     }
 
     /// Width of the island so it fits its contents.
     static func islandWidth(prefs: Prefs) -> CGFloat {
-        var w: CGFloat = 230        // sparkle + app name + padding
+        var w: CGFloat = 250        // sparkle + app name + padding
         if prefs.showCPU { w += 70 }
         if prefs.showBattery && SystemStats.shared.batteryPercent != nil { w += 70 }
         if prefs.showDate { w += 95 }
         w += prefs.use24Hour ? 50 : 75
         return w + shadowMargin * 2
+    }
+}
+
+/// A top-bar item that lights up with a small glass capsule on hover, and squishes when clicked.
+struct BarItem: ViewModifier {
+    var action: () -> Void
+    @State private var hovering = false
+    @State private var pressed = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(
+                Capsule()
+                    .fill(Color.white.opacity(hovering ? 0.18 : 0))
+                    .overlay(Capsule().strokeBorder(GlassBackground.rimGradient, lineWidth: 0.8).opacity(hovering ? 1 : 0))
+            )
+            .scaleEffect(pressed ? 0.92 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
+            .animation(.spring(response: 0.2, dampingFraction: 0.5), value: pressed)
+            .contentShape(Capsule())
+            .onHover { hovering = $0 }
+            .onTapGesture {
+                pressed = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { pressed = false }
+                action()
+            }
     }
 }

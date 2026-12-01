@@ -3,7 +3,7 @@ import Combine
 
 /// Colour themes for the glass.
 enum GlassTint: String, CaseIterable, Identifiable {
-    case clear, ocean, lavender, rose, mint, sunset, graphite
+    case clear, ocean, lavender, rose, mint, sunset, graphite, wallpaper
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -17,6 +17,7 @@ enum GlassTint: String, CaseIterable, Identifiable {
         case .mint:     return [Color(red: 0.20, green: 0.85, blue: 0.65), Color(red: 0.55, green: 0.95, blue: 0.80)]
         case .sunset:   return [Color(red: 1.00, green: 0.50, blue: 0.20), Color(red: 0.95, green: 0.30, blue: 0.55)]
         case .graphite: return [Color(red: 0.25, green: 0.27, blue: 0.30), Color(red: 0.50, green: 0.52, blue: 0.56)]
+        case .wallpaper: return [Color(red: 0.45, green: 0.55, blue: 0.75), Color(red: 0.70, green: 0.60, blue: 0.80)]  // replaced by real wallpaper colours
         }
     }
 
@@ -54,6 +55,8 @@ final class Prefs: ObservableObject {
 
     // Widgets
     @Published var enabledWidgets: [String] { didSet { d.set(enabledWidgets, forKey: "enabledWidgets") } }
+    @Published var wallpaperColors: [Double] { didSet { d.set(wallpaperColors, forKey: "wallpaperColors") } } // r,g,b,r,g,b
+    @Published var showDockFolders: Bool { didSet { d.set(showDockFolders, forKey: "showDockFolders") } }
     @Published var noteText: String { didSet { d.set(noteText, forKey: "noteText") } }
 
     var hasLaunchedBefore: Bool {
@@ -61,7 +64,18 @@ final class Prefs: ObservableObject {
         set { d.set(newValue, forKey: "hasLaunchedBefore") }
     }
 
-    var glassTint: GlassTint { GlassTint(rawValue: tint) ?? .ocean }
+    var glassTint: GlassTint { GlassTint(rawValue: tint) ?? .clear }
+
+    /// The two colours of the current tint (uses the sampled wallpaper colours for the Wallpaper tint).
+    var tintColors: [Color] {
+        if glassTint == .wallpaper, wallpaperColors.count == 6 {
+            let c = wallpaperColors
+            return [Color(red: c[0], green: c[1], blue: c[2]), Color(red: c[3], green: c[4], blue: c[5])]
+        }
+        return glassTint.colors
+    }
+
+    var tintAccent: Color { tintColors[0] }
 
     static let defaultPinned = [
         "com.apple.finder", "com.apple.Safari", "com.apple.mail", "com.apple.Music",
@@ -90,7 +104,9 @@ final class Prefs: ObservableObject {
             "dockMagnify": true,
             "showRunningApps": true,
             "pinnedApps": Prefs.defaultPinned,
-            "enabledWidgets": ["clock", "calendar", "battery"],
+            "enabledWidgets": ["greeting", "clock", "calendar"],
+            "wallpaperColors": [Double](),
+            "showDockFolders": true,
             "noteText": "Click here to type a note ✏️"
         ])
         tint = d.string(forKey: "tint") ?? "clear"
@@ -112,6 +128,8 @@ final class Prefs: ObservableObject {
         showRunningApps = d.bool(forKey: "showRunningApps")
         pinnedApps = d.stringArray(forKey: "pinnedApps") ?? Prefs.defaultPinned
         enabledWidgets = d.stringArray(forKey: "enabledWidgets") ?? []
+        wallpaperColors = (d.array(forKey: "wallpaperColors") as? [Double]) ?? []
+        showDockFolders = d.bool(forKey: "showDockFolders")
         noteText = d.string(forKey: "noteText") ?? ""
     }
 
