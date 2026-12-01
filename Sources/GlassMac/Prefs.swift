@@ -117,6 +117,13 @@ final class Prefs: ObservableObject {
     @Published var vinylIdleMinutes: Double { didSet { d.set(vinylIdleMinutes, forKey: "vinylIdleMinutes") } }
     @Published var vinylIdleScreen: Bool { didSet { d.set(vinylIdleScreen, forKey: "vinylIdleScreen") } }
     @Published var vinylWidgetControls: Bool { didSet { d.set(vinylWidgetControls, forKey: "vinylWidgetControls") } }
+    // 4.5 Siri colour detection
+    @Published var siriBoxRight: Double { didSet { d.set(siriBoxRight, forKey: "siriBoxRight") } }
+    @Published var siriBoxTop: Double { didSet { d.set(siriBoxTop, forKey: "siriBoxTop") } }
+    @Published var siriBoxSize: Double { didSet { d.set(siriBoxSize, forKey: "siriBoxSize") } }
+    @Published var siriColorLearned: Bool { didSet { d.set(siriColorLearned, forKey: "siriColorLearned") } }
+    @Published var siriColorThreshold: Double { didSet { d.set(siriColorThreshold, forKey: "siriColorThreshold") } }
+    @Published var siriColorProfile: [Double] { didSet { d.set(siriColorProfile, forKey: "siriColorProfile") } }
 
     var hasLaunchedBefore: Bool {
         get { d.bool(forKey: "hasLaunchedBefore") }
@@ -219,7 +226,13 @@ final class Prefs: ObservableObject {
             "vinylWalnutTheme": true,
             "vinylIdleMinutes": 3.0,
             "vinylIdleScreen": true,
-            "vinylWidgetControls": true
+            "vinylWidgetControls": true,
+            "siriBoxRight": 28.0,
+            "siriBoxTop": 28.0,
+            "siriBoxSize": 66.0,
+            "siriColorLearned": false,
+            "siriColorThreshold": 0.2,
+            "siriColorProfile": [Double]()
         ])
         tint = d.string(forKey: "tint") ?? "clear"
         glassClarity = d.double(forKey: "glassClarity")
@@ -297,6 +310,12 @@ final class Prefs: ObservableObject {
         vinylIdleMinutes = d.double(forKey: "vinylIdleMinutes")
         vinylIdleScreen = d.bool(forKey: "vinylIdleScreen")
         vinylWidgetControls = d.bool(forKey: "vinylWidgetControls")
+        siriBoxRight = d.double(forKey: "siriBoxRight")
+        siriBoxTop = d.double(forKey: "siriBoxTop")
+        siriBoxSize = d.double(forKey: "siriBoxSize")
+        siriColorLearned = d.bool(forKey: "siriColorLearned")
+        siriColorThreshold = d.double(forKey: "siriColorThreshold")
+        siriColorProfile = (d.array(forKey: "siriColorProfile") as? [Double]) ?? []
 
         // First launch of 3.0: put the new Now Playing widget on the desktop once.
         if !d.bool(forKey: "migratedTo3") {

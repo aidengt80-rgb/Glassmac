@@ -24,7 +24,12 @@ final class SiriGlowController {
 
     private func check() {
         let previewing = (previewUntil ?? .distantPast) > Date()
-        let want = previewing || (Prefs.shared.siriGlow && SiriGlowController.siriIsShowing())
+        var siri: Bool = false
+        if Prefs.shared.siriGlow {
+            // Two ways to spot Siri: its window, or the orb's colours in the learned box.
+            siri = SiriGlowController.siriIsShowing() || SiriColorDetector.shared.check()
+        }
+        let want = previewing || siri
         if want != showing {
             showing = want
             want ? show() : hide()

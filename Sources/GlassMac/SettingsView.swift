@@ -856,6 +856,7 @@ struct MediaPage: View {
                 LabeledSlider(label: "Speed", left: "Calm", right: "Lively", value: $prefs.siriSpeed, range: 0.3...2.5)
                 LabeledSlider(label: "Brightness", left: "Soft", right: "Vivid", value: $prefs.siriBrightness, range: 0.3...1.0)
                 Button("Preview the glow") { SiriGlowController.shared.preview(seconds: 6) }
+                SiriColorSettings()
                 SiriLearnRow()
                 Hint("Changes show up the next time the glow appears, so press Preview again after moving a slider.")
             }
