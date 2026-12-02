@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Any settings change → update the panels.
         prefs.objectWillChange
             .debounce(for: .milliseconds(60), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.refreshAll() }
+            .sink { [weak self] _ in self?.settingsMaybeChanged() }
             .store(in: &cancellables)
 
         // Dock contents changed → resize the dock window.
@@ -600,6 +600,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var mainScreen: NSScreen? { NSScreen.screens.first }
 
+    /// The mood fading its colours (every play or pause, for example) also touches the settings,
+    /// but only real setting changes should rebuild the windows. Those are always saved, so
+    /// compare what's saved and skip the rest. (This used to pop the widgets forward.)
+    private var lastSavedSettings: NSDictionary?
+
+    private func settingsMaybeChanged() {
+        let id: String = Bundle.main.bundleIdentifier ?? "com.glassmac.app"
+        let now: NSDictionary = (UserDefaults.standard.persistentDomain(forName: id) ?? [:]) as NSDictionary
+        if let last = lastSavedSettings, last.isEqual(now) { return }
+        lastSavedSettings = now
+        refreshAll()
+    }
+
     private func refreshAll() {
         switch prefs.appearanceMode {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
@@ -949,7 +962,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     widgets[kind] = panel
                     created.append(kind)
                 }
-                widgets[kind]?.orderFrontRegardless()
+                // Only bring a widget out if it isn't showing already, so changing a setting
+                // never pops widgets in front of things.
+                if let panel = widgets[kind], !panel.isVisible { panel.orderFrontRegardless() }
             } else if let panel = widgets[kind] {
                 removeWidgetPanel(panel)
                 widgets[kind] = nil
