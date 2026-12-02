@@ -306,7 +306,7 @@ struct TopBarPage: View {
                 DesktopIconsToggle()
             }
             SettingsCard("Apple's menu bar") {
-                Hint("Hide Apple's grey menu bar so only the glass one shows. Your app menus (File, Edit…) still slide down when you push the mouse to the very top of the screen.")
+                Hint("Hide Apple's grey menu bar so only the glass one shows. It stays gone, even when the mouse touches the top of the screen and after restarts, until you press Show it again. To reach an app's menus (File, Edit…) while it's hidden, press ⌃F2.")
                 HStack {
                     Button("Hide Apple's menu bar") { MacTweaks.setMenuBarAutoHide(true) }
                     Button("Show it again") { MacTweaks.setMenuBarAutoHide(false) }

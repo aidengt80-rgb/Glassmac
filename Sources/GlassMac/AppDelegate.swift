@@ -134,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if prefs.glassTint == .wallpaper { WallpaperColors.refresh(prefs) }
         MacTweaks.reapplyIfNeeded()   // keep Apple's Dock tucked away if you chose to hide it
+        MenuBarLock.shared.restoreAtLaunch()   // keep Apple's menu bar gone if you hid it
 
         // Self-updating: check now and then, install quietly, restart.
         Updater.shared.onInstallStarting = { [weak self] in
